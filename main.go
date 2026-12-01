@@ -55,6 +55,9 @@ var commands = func() []command {
 			[]argSpec{{"会话", true, ""}}, []opt{{Name: "--tools", Flag: true}, page, js}},
 		{"resume", "会话的恢复命令（cd <文件夹> && claude --resume <ID>），贴到终端里接着聊原会话；本机的会话用本机的文件夹和纯净版 Claude Code（只读）",
 			[]argSpec{{"会话", true, ""}}, []opt{js}},
+		{"mv", "改名或移动文件夹，本机的会话和 Claude 记忆随之移动（会写：资源管理器里的文件夹、Claude Code 的会话和记忆位置、~/.codex/state_5.sqlite 的会话文件夹、备份）；旧路径已不存在时，或是指向新路径的软链时，只移动会话",
+			[]argSpec{{"旧路径", true, ""}, {"新路径", true, "是已有的文件夹时移入其中，和 move 一样"}},
+			[]opt{{Name: "--dry-run", Flag: true, Desc: "只说会做什么，不动文件"}, js}},
 		{"backup", "把本机的 Claude Code、Codex、Antigravity 会话导出进回响备份（只导出变了的），再更新索引", nil, nil},
 		{"index", "只更新索引，不导出", nil, nil},
 		{"watch", "常驻：本机会话有新内容、停笔 15 秒后自动导出并更新索引（开机自启由 ech install 设好）", nil,
@@ -80,7 +83,7 @@ func flagNames() map[string]bool {
 }
 
 func helpText() string {
-	out := []string{"ech（Windows 版 " + version + "）：查回响备份里的会话（只读），把本机会话导出进回响备份"}
+	out := []string{"ech（Windows 版 " + version + "）：查回响备份里的会话（只读），把本机会话导出进回响备份，改名或移动文件夹时会话跟过去"}
 	for _, c := range commands {
 		u := "  ech " + c.Command
 		for _, x := range c.Args {
@@ -108,7 +111,7 @@ func helpText() string {
 	}
 	out = append(out, "日期写 2026-11-16、2026/11/16、11-16（今年），或 7d（最近 7 天，含今天），按北京时间、含两头。",
 		fmt.Sprintf("<会话> 写会话 ID（前 8 位就够）或备份文件路径；find、segs、list 的每一条都带引用，复制给 read 就行。输出超过 %d 字时分页，加 --page 2 看下一页；加 --json 输出 JSON，里面的时间都是北京时间（+08:00）。", pageChars),
-		"Mac 上的 ech mv（改名或移动文件夹）在 Windows 版里没有。")
+		"开过会话的文件夹要改名或挪位置时用 ech mv，先加 --dry-run 看会移动什么。")
 	return strings.Join(out, "\n")
 }
 
@@ -157,7 +160,7 @@ func run(a Args) (string, error) {
 	case "schema":
 		out, err = cmdSchema(a)
 	case "mv":
-		err = failf("ech mv 只在 Mac 上的回响里有：它要改 Mac 上的文件夹和 ~/.claude 的会话位置")
+		out, err = cmdMv(a)
 	default:
 		err = failf("没有「" + a.cmd + "」这个命令，运行 ech help 查看用法")
 	}

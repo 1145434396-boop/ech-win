@@ -458,6 +458,7 @@
     <a href="#install">30 秒快速安装</a>
     <a href="#paths">备份路径与文件位置</a>
     <a href="#commands">常用命令速查</a>
+    <a href="#mv">改名或移动文件夹</a>
     <a href="#ai-skill">让 AI 自动调用</a>
     <a href="#diff">与原版回响的差异</a>
     <a href="#faq">常见问题</a>
@@ -481,6 +482,10 @@
       <div class="feat">
         <div class="feat-title">备份位置完全自定义</div>
         <p class="feat-desc">指向本地文件夹（如 <code>D:\EchoBackup</code>）即可独立使用；指向 iCloud / OneDrive / 群晖 Drive 即可多设备互通。</p>
+      </div>
+      <div class="feat">
+        <div class="feat-title">改名、挪文件夹不丢会话</div>
+        <p class="feat-desc"><code>ech mv</code> 给开过会话的文件夹改名或挪位置，会话和 Claude 记忆跟着过去，新文件夹里照样 <code>--resume</code> 接着聊。</p>
       </div>
     </div>
   </section>
@@ -642,6 +647,10 @@ ech config</code></pre></div>
           <td><code>ech list --since 2026-11-16 --until 2026-11-22 --detail</code></td>
         </tr>
         <tr>
+          <td>给开过会话的文件夹改名或挪位置</td>
+          <td><code>ech mv "D:\work\客户A" "D:\work\02 客户A" --dry-run</code>（先预览，去掉 <code>--dry-run</code> 执行，详见下方）</td>
+        </tr>
+        <tr>
           <td>立刻手动备份并更新索引</td>
           <td><code>ech backup</code></td>
         </tr>
@@ -653,6 +662,55 @@ ech config</code></pre></div>
     </table>
     <div class="callout callout-ok">
       <strong>小技巧：</strong>日期支持 <code>2026-11-16</code>、<code>11-16</code>（今年）、<code>7d</code>（最近 7 天，含今天），按北京时间统计；所有查询命令末尾加上 <code>--json</code> 可输出标准 JSON。
+    </div>
+
+    <h3 id="mv">改名或移动文件夹：<code>ech mv</code></h3>
+    <p>Claude Code 按文件夹路径存会话，Claude 记忆也按同样的路径归类。在资源管理器里直接给文件夹改名，新文件夹里就<strong>找不到以前的会话</strong>，<code>--resume</code> 也接不上。所以开过会话的文件夹要改名或挪位置时，用 <code>ech mv</code>：</p>
+    <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code># 1. 先预览：会挪几个会话、几份记忆、哪些不挪
+ech mv "D:\work\客户A" "D:\work\02 客户A" --dry-run
+
+# 2. 没问题就去掉 --dry-run 执行
+ech mv "D:\work\客户A" "D:\work\02 客户A"</code></pre></div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 24%;">情况</th>
+          <th>ech mv 怎么做</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>跟着挪的</td>
+          <td>Claude Code 的会话（纯净版配置目录和默认的 <code>~\.claude</code> 都算）、子代理记录、Claude 记忆；Codex 只改 <code>~\.codex\state_5.sqlite</code> 里记的文件夹，改前先整份备份到 <code>%LOCALAPPDATA%\回响\Codex 数据库备份</code>。会话文件内容一行不改。</td>
+        </tr>
+        <tr>
+          <td>备份</td>
+          <td>备份里的会话挪到新文件夹下，并写进 <code>移动记录.json</code>：Mac 版回响、<code>ech list</code>、<code>ech resume</code> 都按新文件夹显示。</td>
+        </tr>
+        <tr>
+          <td>新路径是已有的文件夹</td>
+          <td>挪进它里面（和资源管理器里拖进去一样）。</td>
+        </tr>
+        <tr>
+          <td>已经在资源管理器里改过名了</td>
+          <td>旧路径不在时只挪会话：照样运行 <code>ech mv &lt;旧路径&gt; &lt;新路径&gt;</code>。跨盘挪文件夹也这样做：先在资源管理器里挪好，再运行它。</td>
+        </tr>
+        <tr>
+          <td>有会话正在用</td>
+          <td>2 分钟内还在写、或正在 Claude 里开着的会话不挪；挪文件夹时有这样的会话就整个不动，结束会话后再运行。</td>
+        </tr>
+        <tr>
+          <td>记忆有同名文件</td>
+          <td>新位置已有同名的记忆文件时不覆盖、不合并，执行后列出来由你处理。</td>
+        </tr>
+        <tr>
+          <td>不能挪的文件夹</td>
+          <td>用户目录、盘符根目录和它们上面的；Claude Code、Codex、Antigravity 和回响备份放数据的地方（包括包着它们的文件夹）。</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout callout-info">
+      <strong>提示：</strong>文件夹被资源管理器、编辑器或终端开着时，Windows 不让改名。关掉后再试就行，失败时文件夹和会话都不会动。
     </div>
   </section>
 
@@ -701,13 +759,13 @@ ech config</code></pre></div>
         </tr>
         <tr>
           <td><strong>核心查询命令</strong></td>
-          <td><code>find</code> / <code>list</code> / <code>segs</code> / <code>read</code> / <code>context</code> / <code>resume</code> / <code>backup</code> / <code>schema</code></td>
+          <td><code>find</code> / <code>list</code> / <code>segs</code> / <code>read</code> / <code>context</code> / <code>resume</code> / <code>mv</code> / <code>backup</code> / <code>schema</code></td>
           <td>完全一致（同名同参数，<code>ech</code> Skill 直接通用）</td>
         </tr>
         <tr>
           <td><strong><code>ech mv</code></strong></td>
           <td>支持（改文件夹名并同步迁移会话与记忆）</td>
-          <td>不支持</td>
+          <td>支持，规则相同；另外处理了 Windows 特有的情况：路径不分大小写、短文件名（如 <code>ADMINI~1</code>）、文件夹被占用、跨盘</td>
         </tr>
         <tr>
           <td><strong>支持导出的 AI 工具</strong></td>

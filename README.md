@@ -18,6 +18,7 @@ Windows 下的 AI 编程会话备份与检索命令行工具（Go 单文件，�
 - **后台无感自动备份**：`ech install` 会注册计划任务 `EchoRealtimeSync`，开机后静默运行 `ech watch`，本机会话停笔 15 秒后自动增量导出并更新索引。
 - **自定义备份路径**：支持任意本地目录或同步盘目录，路径不存在时自动创建。
 - **秒级全文检索与续聊**：支持关键词组合搜索、按日期/项目/客户端筛选、提取阶段上下文续接新会话、按时间汇总消息数/Token/Git 提交记录。
+- **改名、挪文件夹不丢会话**：`ech mv` 给开过会话的文件夹改名或挪位置，Claude Code、Codex 的会话和 Claude 记忆跟着过去，改完在新文件夹里 `--resume` 照样接得上。
 - **支持 AI 自动调用**：配合 `ech` Skill，可直接在 Claude Code / Codex / Antigravity 对话中让 AI 自动检索你的历史会话。
 
 ---
@@ -73,13 +74,31 @@ ech list --since 7d
 | 获取原会话恢复命令 | `ech resume ce57ce36` |
 | 列出最近 7 天会话总览 | `ech list --since 7d` |
 | 按日期出周报（含分段详情） | `ech list --since 2026-11-16 --until 2026-11-22 --detail` |
+| 给开过会话的文件夹改名或挪位置 | `ech mv <旧路径> <新路径> --dry-run` 先预览，去掉 `--dry-run` 执行 |
 | 立刻手动备份并更新索引 | `ech backup` |
 | 查看或修改备份路径/电脑名 | `ech config` / `ech config --root <路径>` / `ech config --name <名字>` |
 | 查看全部命令与参数 | `ech help`、`ech schema` |
 
 - 日期支持 `2026-11-16`、`11-16`（今年）或 `7d`（最近 7 天，含今天），按北京时间统计。
 - 所有查询命令均可加 `--json` 输出 JSON。
-- Mac 版的 `ech mv`（改名或移动文件夹）在 Windows 版中不提供。
+
+---
+
+## 改名或移动文件夹：`ech mv`
+
+Claude Code 按文件夹路径存会话（`<配置目录>\projects\<路径编码>\`），记忆也按同样的路径归类。在资源管理器里直接给文件夹改名，新文件夹里就找不到以前的会话，`--resume` 也接不上。`ech mv` 改名的同时把会话和记忆一起挪到新路径下：
+
+```powershell
+ech mv "D:\work\客户A" "D:\work\02 客户A" --dry-run   # 先看会挪几个会话、几份记忆、哪些不挪
+ech mv "D:\work\客户A" "D:\work\02 客户A"             # 执行
+```
+
+- **会跟着挪的**：Claude Code 的会话（纯净版配置目录和默认的 `~\.claude` 都算）、子代理记录、Claude 记忆；Codex 的会话只改 `~\.codex\state_5.sqlite` 里记的文件夹，改前先把整个库备份到 `%LOCALAPPDATA%\回响\Codex 数据库备份`（留最近 10 份）。会话文件内容一行不改。
+- **备份跟着更新**：备份里的会话挪到新文件夹下，并写进 `<备份路径>\<电脑名>\claude\移动记录.json`，Mac 版回响和 `ech list`、`ech resume` 都按新文件夹显示。
+- **新路径是已有的文件夹**时挪进它里面；**旧路径已经不在**（在资源管理器里改过了）时只挪会话。
+- **不挪的情况**：2 分钟内还在写、或正在 Claude 里开着的会话（挪文件夹时有这样的会话就整个不动）；记忆在新位置有同名文件时不覆盖，列出来由你处理；对不上唯一文件夹的记忆不动。
+- **不能挪的文件夹**：用户目录、盘符根目录和它们上面的；Claude Code、Codex、Antigravity 和回响备份放数据的地方（包括包着它们的文件夹）。跨盘挪文件夹要先在资源管理器里挪好，再用 `ech mv` 只挪会话。
+- 文件夹被资源管理器、编辑器或终端开着时 Windows 不让改名，关掉后再试，这时文件夹和会话都不会动。
 
 ---
 
@@ -141,6 +160,7 @@ go build -ldflags "-s -w" -o ech.exe .
 | `index.go` | 备份目录扫描、本地 SQLite FTS5 全文索引与查询 |
 | `cli.go` | `find`、`list`、`segs`、`read`、`context`、`resume`、`backup`、`config` 实现 |
 | `export.go` | 增量导出 Claude Code、Codex、Antigravity 会话 |
+| `mv.go` | `ech mv`：改名或移动文件夹，会话、记忆、备份和移动记录跟着更新 |
 | `watch.go` | `ech watch` 后台监听与 `ech install` 安装/计划任务注册 |
 | `console.go` | Windows 终端 UTF-8 / PowerShell 管道编码适配 |
 

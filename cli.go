@@ -642,23 +642,17 @@ func render(f *fileRef, lo, hi int, label string, a Args, again []string) (strin
 
 // MARK: resume
 
-// localSession：本机原会话文件（Claude Code 的 projects 里），找不到返回空
+// localSession：本机原会话文件（Claude Code 的 projects 里）和它现在所在的文件夹（ech mv 挪过的用新文件夹），找不到返回空
 func localSession(sid string) (string, string) {
-	for _, s := range cfg.Sources {
+	for i := range cfg.Sources {
+		s := &cfg.Sources[i]
 		if s.Kind != "claude" {
 			continue
 		}
 		ms, _ := filepath.Glob(filepath.Join(s.Dir, "*", sid+".jsonl"))
 		for _, m := range ms {
-			cwd := ""
-			eachLine(m, func(b []byte, _ int) error {
-				if d := decodeLine(b); str(d, "cwd") != "" {
-					cwd = str(d, "cwd")
-					return errStop
-				}
-				return nil
-			})
-			return m, cwd
+			cwds, _ := sessionHead(m)
+			return m, sessionCwd(m, cwds, s)
 		}
 	}
 	return "", ""

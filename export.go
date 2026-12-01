@@ -166,6 +166,8 @@ func exportClaude(s Source) (exportResult, error) {
 	out := s.outProjects()
 	os.MkdirAll(out, 0o755)
 	state := loadState(s.stateFile())
+	// ech mv 挪过的会话：会话文件里记的还是旧文件夹，备份按移动记录放到新文件夹下
+	moved := loadMoved(filepath.Join(cfg.Root, s.Computer, "claude", "移动记录.json"))
 	var in int64
 	for _, src := range claudeFiles(s.Dir) {
 		info, err := os.Stat(src)
@@ -207,6 +209,9 @@ func exportClaude(s Source) (exportResult, error) {
 		slug := parts[0]
 		if mapped != "" {
 			slug = slugOf(mapped)
+		}
+		if m := moved[strings.TrimSuffix(strings.SplitN(parts[1], "/", 2)[0], ".jsonl")]; m != "" {
+			slug = slugOf(m)
 		}
 		outPath := filepath.Join(out, slug, filepath.FromSlash(parts[1]))
 		if had && sameStamp(old, info) && old.OutPath == outPath && exists(outPath) {
