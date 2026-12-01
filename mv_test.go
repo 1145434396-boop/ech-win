@@ -208,8 +208,12 @@ func TestMvIntoExistingFolder(t *testing.T) {
 	os.MkdirAll(from, 0o755)
 	os.MkdirAll(parent, 0o755)
 	e.session(t, from, "55555555-eeee-4eee-8eee-000000000005", true)
+	os.MkdirAll(filepath.Join(e.proj, projectDirName(from), "memory"), 0o755) // Claude Code 开会话时建的空 memory\
 	if _, err := cmdMv(mvArgs(nil, from, parent)); err != nil {
 		t.Fatal(err)
+	}
+	if exists(filepath.Join(e.proj, projectDirName(from))) {
+		t.Fatal("挪空了的旧项目文件夹（只剩空的 memory\\）应删掉")
 	}
 	to := filepath.Join(parent, "项目")
 	if !isDir(to) || !exists(filepath.Join(e.proj, projectDirName(to), "55555555-eeee-4eee-8eee-000000000005.jsonl")) {

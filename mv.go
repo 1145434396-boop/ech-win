@@ -804,6 +804,15 @@ func moveBackup(s *mvSession, newEnc string) {
 	saveState(src.stateFile(), files)
 }
 
+// removeEmptyProject：挪空了的项目文件夹删掉。Claude Code 开会话时会建一个空的 memory\，只剩它（且是空的）时一起删；
+// 还有别的会话、记忆文件时都不动
+func removeEmptyProject(dir string) {
+	if left := listDirAll(dir); len(left) == 1 && left[0] == "memory" {
+		os.Remove(filepath.Join(dir, "memory"))
+	}
+	os.Remove(dir)
+}
+
 // moveSession：会话文件和同名目录挪到新文件夹的编码下；挪到一半出错就挪回去
 func moveSession(s *mvSession) error {
 	if s.busy != "" {
@@ -836,7 +845,7 @@ func moveSession(s *mvSession) error {
 			return fmt.Errorf("「%s」挪不动：%w", s.name(), err)
 		}
 	}
-	os.Remove(filepath.Dir(s.file)) // 挪空了的项目文件夹删掉（还有别的会话、记忆时删不掉）
+	removeEmptyProject(filepath.Dir(s.file))
 	moveBackup(s, newEnc)
 	return nil
 }
