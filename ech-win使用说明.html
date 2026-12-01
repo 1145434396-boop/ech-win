@@ -459,6 +459,7 @@
     <a href="#paths">备份路径与文件位置</a>
     <a href="#commands">常用命令速查</a>
     <a href="#ai-skill">让 AI 自动调用</a>
+    <a href="#diff">与原版回响的差异</a>
     <a href="#faq">常见问题</a>
   </nav>
 
@@ -676,8 +677,59 @@ ech config</code></pre></div>
     </ol>
   </section>
 
+  <section id="diff">
+    <h2><span class="sec-num">6</span>与原版回响（Echo）的差异</h2>
+    <p>原版 <a href="https://github.com/cyanext/Echo" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">回响（Echo）</a> 是 <strong>Mac 桌面应用 + 命令行工具 <code>ech</code></strong>，<code>ech-win</code> 移植的是其中的 <strong><code>ech</code> 命令行与后台自动备份</strong>部分，两者备份格式完全互通：</p>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 24%;">对比项</th>
+          <th style="width: 36%;">原版 Mac 回响 + <code>ech</code></th>
+          <th style="width: 40%;"><code>ech-win</code>（Windows 版）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>形态</strong></td>
+          <td>Mac 桌面应用 + 命令行 <code>ech</code></td>
+          <td>纯命令行 <code>ech.exe</code> + 后台监听 <code>ech watch</code>（无图形界面）</td>
+        </tr>
+        <tr>
+          <td><strong>HTML 报告 / 可视化总览 / 界面翻会话</strong></td>
+          <td>支持（由 Mac 桌面应用提供）</td>
+          <td>不支持（可用 <code>ech list --detail --json</code> 导出数据交由 AI 生成）</td>
+        </tr>
+        <tr>
+          <td><strong>核心查询命令</strong></td>
+          <td><code>find</code> / <code>list</code> / <code>segs</code> / <code>read</code> / <code>context</code> / <code>resume</code> / <code>backup</code> / <code>schema</code></td>
+          <td>完全一致（同名同参数，<code>ech</code> Skill 直接通用）</td>
+        </tr>
+        <tr>
+          <td><strong><code>ech mv</code></strong></td>
+          <td>支持（改文件夹名并同步迁移会话与记忆）</td>
+          <td>不支持</td>
+        </tr>
+        <tr>
+          <td><strong>支持导出的 AI 工具</strong></td>
+          <td>Claude Code、Codex</td>
+          <td>Claude Code、Codex，额外支持 <strong>Antigravity</strong></td>
+        </tr>
+        <tr>
+          <td><strong>配置与安装方式</strong></td>
+          <td>Mac 应用设置界面</td>
+          <td>命令行完成（<code>ech install</code>、<code>ech config --root/--name</code>、<code>ech watch</code>）</td>
+        </tr>
+        <tr>
+          <td><strong>Git 提交统计</strong></td>
+          <td>结合本机 Git 仓库 + 会话记录</td>
+          <td>仅从会话记录里的 <code>git commit</code> 输出中提取</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
   <section id="faq">
-    <h2><span class="sec-num">6</span>常见问题</h2>
+    <h2><span class="sec-num">7</span>常见问题</h2>
 
     <div class="faq-item">
       <div class="faq-q">Q1：第一次运行 <code>ech.exe</code> 时，Windows 弹出「Windows 已保护你的电脑」怎么办？</div>
