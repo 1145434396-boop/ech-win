@@ -89,7 +89,7 @@ ech list --since 7d
 |---|---|---|
 | **Claude Code** | `%USERPROFILE%\.claude\projects`（设置 `CLAUDE_CONFIG_DIR` 时优先用其下的 `projects`） | `<备份路径>\<电脑名>\claude\projects\` |
 | **Codex** | `%USERPROFILE%\.codex` 下的 `sessions`、`archived_sessions` | `<备份路径>\<电脑名>\codex\sessions\` |
-| **Antigravity** | `%USERPROFILE%\.gemini\antigravity` | `<备份路径>\<电脑名>-Antigravity\claude\projects\`（转成 Claude Code 格式，标题前加 `[AG]`） |
+| **Antigravity** | `%USERPROFILE%\.gemini\antigravity` | `<备份路径>\<电脑名>-Antigravity\claude\projects\`（为兼容 Mac 版回响仅识别 `claude/` 与 `codex/` 目录，转成 Claude 格式存放，标题前加 `[AG]`） |
 
 ---
 
