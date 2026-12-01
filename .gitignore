@@ -1,0 +1,7 @@
+ech.exe
+*.exe
+*.zip
+*.sqlite
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ech-win 安装与使用说明书</title>
+<style>
+  :root {
+    --bg: #f7f8fa;
+    --card: #ffffff;
+    --text: #1f2329;
+    --muted: #5c6370;
+    --border: #e5e7eb;
+    --accent: #2563eb;
+    --accent-soft: #eff6ff;
+    --accent-border: #bfdbfe;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --inline-code-bg: #f1f5f9;
+    --inline-code-text: #0f172a;
+    --warn-bg: #fffbeb;
+    --warn-border: #fde68a;
+    --warn-text: #92400e;
+    --ok-bg: #ecfdf5;
+    --ok-border: #a7f3d0;
+    --ok-text: #065f46;
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.68;
+    font-size: 15px;
+  }
+
+  .wrap {
+    max-width: 920px;
+    margin: 0 auto;
+    padding: 36px 24px 64px;
+  }
+
+  /* Header */
+  .hero {
+    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 60%, #3b82f6 100%);
+    color: #fff;
+    border-radius: 16px;
+    padding: 32px 36px;
+    margin-bottom: 24px;
+    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.18);
+  }
+
+  .hero-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .hero h1 {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+
+  .hero p {
+    margin: 0 0 18px;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 15.5px;
+    max-width: 720px;
+  }
+
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .pill {
+    font-size: 12.5px;
+    padding: 4px 11px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.24);
+    color: #f8fafc;
+  }
+
+  .hero-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .hero-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+
+  .hero-link-primary {
+    background: #fff;
+    color: #1e3a8a;
+  }
+
+  .hero-link-primary:hover {
+    background: #eff6ff;
+  }
+
+  .hero-link-ghost {
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+  }
+
+  .hero-link-ghost:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  /* Nav */
+  .toc {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 24px;
+    padding: 12px 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .toc a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 8px;
+    transition: all 0.15s ease;
+  }
+
+  .toc a:hover {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Section Cards */
+  section {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 26px 30px;
+    margin-bottom: 20px;
+  }
+
+  section h2 {
+    margin: 0 0 14px;
+    font-size: 20px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text);
+  }
+
+  .sec-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  section h3 {
+    margin: 20px 0 8px;
+    font-size: 15.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  p { margin: 8px 0; }
+
+  ul, ol {
+    margin: 8px 0 12px;
+    padding-left: 22px;
+  }
+
+  li { margin: 5px 0; }
+
+  /* Feature Grid */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .feat {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    background: #fafbfc;
+  }
+
+  .feat-title {
+    font-weight: 600;
+    font-size: 14.5px;
+    margin-bottom: 4px;
+    color: var(--text);
+  }
+
+  .feat-desc {
+    font-size: 13.5px;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  /* Code Blocks */
+  code {
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+    font-size: 13.5px;
+    background: var(--inline-code-bg);
+    color: var(--inline-code-text);
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+
+  .code-box {
+    position: relative;
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin: 10px 0 14px;
+    overflow-x: auto;
+  }
+
+  .code-box pre {
+    margin: 0;
+    font-family: "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+    font-size: 13.5px;
+    line-height: 1.6;
+    padding-right: 64px;
+    white-space: pre;
+  }
+
+  .code-box code {
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .copy-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    background: rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .copy-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
+  }
+
+  .copy-btn.copied {
+    background: #10b981;
+    border-color: #10b981;
+    color: #fff;
+  }
+
+  /* Callouts */
+  .callout {
+    border-radius: 10px;
+    padding: 13px 16px;
+    margin: 14px 0;
+    font-size: 14px;
+  }
+
+  .callout-info {
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: #1e40af;
+  }
+
+  .callout-warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-border);
+    color: var(--warn-text);
+  }
+
+  .callout-ok {
+    background: var(--ok-bg);
+    border: 1px solid var(--ok-border);
+    color: var(--ok-text);
+  }
+
+  .callout strong { font-weight: 600; }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 14px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  th {
+    background: #f8fafc;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  /* Steps */
+  .step-list {
+    list-style: none;
+    padding: 0;
+    margin: 14px 0 0;
+  }
+
+  .step-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .step-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .step-num {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .step-body { flex: 1; min-width: 0; }
+  .step-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+
+  /* FAQ */
+  .faq-item {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .faq-item:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .faq-q {
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .faq-a {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 0;
+  }
+
+  .footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 28px;
+  }
+
+  @media (max-width: 680px) {
+    .wrap { padding: 18px 14px 48px; }
+    .hero { padding: 24px 20px; }
+    section { padding: 20px 18px; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+
+  @media print {
+    body { background: #fff; }
+    .toc, .copy-btn { display: none; }
+    section { break-inside: avoid; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="hero-top">
+      <h1>ech-win 安装与使用说明书</h1>
+      <span class="badge">v0.1.1 · Windows</span>
+    </div>
+    <p>单个绿色可执行文件（约 8 MB，零依赖）：自动备份本机 AI 编程会话到任意本地目录或同步盘，并提供极速全文检索、跨会话续聊、时间轴周报导出能力，与 Mac 版「回响」备份格式完全兼容。</p>
+    <div class="pills">
+      <span class="pill">支持 Claude Code</span>
+      <span class="pill">支持 Codex</span>
+      <span class="pill">支持 Antigravity</span>
+      <span class="pill">本地路径 / iCloud / 任意同步盘</span>
+    </div>
+    <div class="hero-links">
+      <a class="hero-link hero-link-primary" href="https://github.com/1145434396-boop/ech-win" target="_blank" rel="noopener">GitHub 项目主页</a>
+      <a class="hero-link hero-link-ghost" href="https://github.com/1145434396-boop/ech-win/releases" target="_blank" rel="noopener">下载最新版本（Releases）</a>
+    </div>
+  </header>
+
+  <nav class="toc">
+    <a href="#features">能做什么</a>
+    <a href="#install">30 秒快速安装</a>
+    <a href="#paths">备份路径与文件位置</a>
+    <a href="#commands">常用命令速查</a>
+    <a href="#ai-skill">让 AI 自动调用</a>
+    <a href="#faq">常见问题</a>
+  </nav>
+
+  <section id="features">
+    <h2><span class="sec-num">1</span>它能做什么</h2>
+    <div class="grid-2">
+      <div class="feat">
+        <div class="feat-title">后台无感自动备份</div>
+        <p class="feat-desc">自动识别本机 Claude Code、Codex、Antigravity 会话，停笔 15 秒后增量导出，不占资源、不弹窗。</p>
+      </div>
+      <div class="feat">
+        <div class="feat-title">秒级全文搜索历史对话</div>
+        <p class="feat-desc">按关键词、日期范围、项目名快速定位「以前怎么定的」「上次聊到哪」，不用再翻目录找旧记录。</p>
+      </div>
+      <div class="feat">
+        <div class="feat-title">一键续聊与周报汇总</div>
+        <p class="feat-desc"><code>ech context</code> 抽出阶段总结直接交给新会话续接；<code>ech list --detail</code> 按时间列出消息数、Token 与 Git 提交。</p>
+      </div>
+      <div class="feat">
+        <div class="feat-title">备份位置完全自定义</div>
+        <p class="feat-desc">指向本地文件夹（如 <code>D:\EchoBackup</code>）即可独立使用；指向 iCloud / OneDrive / 群晖 Drive 即可多设备互通。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2><span class="sec-num">2</span>30 秒快速安装</h2>
+    <p>不需要安装 Python、Go 或任何运行库，只需要手里的 <code>ech.exe</code>。</p>
+
+    <ol class="step-list">
+      <li class="step-item">
+        <span class="step-num">1</span>
+        <div class="step-body">
+          <div class="step-title">打开终端并进入 <code>ech.exe</code> 所在文件夹</div>
+          <p>把 <code>ech.exe</code> 放到任意临时文件夹（例如桌面或下载目录），在文件夹空白处 <strong>右键 → 在终端中打开</strong>（或打开 PowerShell 后 <code>cd</code> 过去）。</p>
+        </div>
+      </li>
+
+      <li class="step-item">
+        <span class="step-num">2</span>
+        <div class="step-body">
+          <div class="step-title">一行命令完成安装与备份路径配置</div>
+          <p><strong>情况 A：自定义本地备份文件夹（目录不存在会自动新建）</strong></p>
+          <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code>.\ech.exe install --root D:\EchoBackup</code></pre></div>
+          <p>如果想顺便指定这台电脑在备份里的名字（默认取 Windows 计算机名）：</p>
+          <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code>.\ech.exe install --root D:\EchoBackup --name 办公室电脑</code></pre></div>
+
+          <p><strong>情况 B：使用 iCloud / OneDrive / 群晖 Drive 等同步盘</strong></p>
+          <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code>.\ech.exe install --root "D:\iCloudDrive\回响备份"</code></pre></div>
+          <div class="callout callout-info">
+            <strong>提示：</strong>如果电脑上已经通过 iCloud 同步了 Mac 版「回响」的默认备份目录，直接运行 <code>.\ech.exe install</code> 即可自动找到，无需手写 <code>--root</code>。
+          </div>
+        </div>
+      </li>
+
+      <li class="step-item">
+        <span class="step-num">3</span>
+        <div class="step-body">
+          <div class="step-title">新开一个终端窗口，验证安装成功</div>
+          <p>安装命令会自动完成三件事：① 复制到 <code>%USERPROFILE%\.local\bin\ech.exe</code> 并加入用户 <code>PATH</code>；② 写入配置文件；③ 注册并立即启动后台自动备份计划任务 <code>EchoRealtimeSync</code>（启动时会自动做首次备份与建索引）。</p>
+          <p><strong>关闭旧终端，重新打开一个新终端</strong>，运行下面任意一条命令验证：</p>
+          <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code>ech config
+ech list --since 7d</code></pre></div>
+          <p>原来的临时 <code>ech.exe</code> 安装完后就可以删掉了。</p>
+        </div>
+      </li>
+    </ol>
+  </section>
+
+  <section id="paths">
+    <h2><span class="sec-num">3</span>备份路径与文件位置</h2>
+
+    <h3>本机自动采集哪些 AI 会话</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 18%;">AI 工具</th>
+          <th style="width: 44%;">本机读取位置</th>
+          <th style="width: 38%;">写入备份目录位置</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Claude Code</strong></td>
+          <td><code>%USERPROFILE%\.claude\projects</code><br>（若设置了 <code>CLAUDE_CONFIG_DIR</code> 则优先读它）</td>
+          <td><code>&lt;备份路径&gt;\&lt;电脑名&gt;\claude\projects\</code></td>
+        </tr>
+        <tr>
+          <td><strong>Codex</strong></td>
+          <td><code>%USERPROFILE%\.codex\sessions</code> 及 <code>archived_sessions</code></td>
+          <td><code>&lt;备份路径&gt;\&lt;电脑名&gt;\codex\sessions\</code></td>
+        </tr>
+        <tr>
+          <td><strong>Antigravity</strong></td>
+          <td><code>%USERPROFILE%\.gemini\antigravity</code></td>
+          <td><code>&lt;备份路径&gt;\&lt;电脑名&gt;-Antigravity\claude\projects\</code><br>（标题自动带 <code>[AG]</code> 前缀）</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>程序、配置与索引存放位置</h3>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 24%;">项目</th>
+          <th>路径</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>可执行程序</td>
+          <td><code>%USERPROFILE%\.local\bin\ech.exe</code></td>
+        </tr>
+        <tr>
+          <td>配置文件</td>
+          <td><code>%LOCALAPPDATA%\回响\设置.json</code></td>
+        </tr>
+        <tr>
+          <td>全文检索索引</td>
+          <td><code>%LOCALAPPDATA%\回响\索引.sqlite</code>（固定放本地，不放同步盘，避免冲突）</td>
+        </tr>
+        <tr>
+          <td>后台同步日志</td>
+          <td><code>%LOCALAPPDATA%\回响\同步日志.log</code></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>后续修改备份路径或电脑名</h3>
+    <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code># 换一个新的备份路径（文件夹不存在会自动创建）
+ech config --root E:\MyAIBackup
+
+# 修改本机在备份里的电脑名称
+ech config --name 家里台式机
+
+# 查看当前生效的全部配置
+ech config</code></pre></div>
+  </section>
+
+  <section id="commands">
+    <h2><span class="sec-num">4</span>常用命令速查</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 26%;">想做什么</th>
+          <th>命令示例</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>按关键词搜历史对话</td>
+          <td><code>ech find "报销 流程"</code>（空格分隔多个词，都要命中）</td>
+        </tr>
+        <tr>
+          <td>按时间 / 项目 / 工具筛选搜索</td>
+          <td><code>ech find 部署 --since 7d --project 官网 --app claude</code></td>
+        </tr>
+        <tr>
+          <td>阅读某一段对话原文</td>
+          <td><code>ech read ce57ce36#3</code>（引用直接照抄 <code>find</code> 输出；加 <code>--tools</code> 连工具输出一起读）</td>
+        </tr>
+        <tr>
+          <td>查看一个会话的全部分段</td>
+          <td><code>ech segs ce57ce36</code></td>
+        </tr>
+        <tr>
+          <td>提取上下文给新会话续聊</td>
+          <td><code>ech context ce57ce36</code></td>
+        </tr>
+        <tr>
+          <td>获取原会话恢复命令</td>
+          <td><code>ech resume ce57ce36</code></td>
+        </tr>
+        <tr>
+          <td>列最近 7 天的会话总览</td>
+          <td><code>ech list --since 7d</code></td>
+        </tr>
+        <tr>
+          <td>写周报（含每天每段做了什么）</td>
+          <td><code>ech list --since 2026-11-16 --until 2026-11-22 --detail</code></td>
+        </tr>
+        <tr>
+          <td>立刻手动备份并更新索引</td>
+          <td><code>ech backup</code></td>
+        </tr>
+        <tr>
+          <td>查看全部命令与参数说明</td>
+          <td><code>ech help</code> 或 <code>ech schema</code></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="callout callout-ok">
+      <strong>小技巧：</strong>日期支持 <code>2026-11-16</code>、<code>11-16</code>（今年）、<code>7d</code>（最近 7 天，含今天），按北京时间统计；所有查询命令末尾加上 <code>--json</code> 可输出标准 JSON。
+    </div>
+  </section>
+
+  <section id="ai-skill">
+    <h2><span class="sec-num">5</span>让 AI 自动帮你查（配置 Skill）</h2>
+    <p>装好 <code>ech-win</code> 后，平时其实不用自己敲命令——只要给 Claude Code / Codex / Antigravity 配上 <code>ech</code> Skill，直接在聊天里自然提问，AI 会自动调用 <code>ech</code> 查历史记录。</p>
+    <ol>
+      <li>找到随包附带的 <code>ech/SKILL.md</code> 文件。</li>
+      <li>复制到本机对应位置：
+        <ul>
+          <li><strong>Claude Code</strong>：<code>%USERPROFILE%\.claude\skills\ech\SKILL.md</code></li>
+          <li><strong>Antigravity / 其他支持 Skill 的客户端</strong>：放到其对应的 <code>skills\ech\SKILL.md</code> 目录</li>
+        </ul>
+      </li>
+      <li>重开一个对话，直接说：
+        <ul>
+          <li>「搜一下之前聊过的 xxx 方案，当时为什么这么定？」</li>
+          <li>「帮我看看上周我都做了哪些事，整理一份周报」</li>
+          <li>「接着昨天那个 xxx 会话继续做」</li>
+        </ul>
+      </li>
+    </ol>
+  </section>
+
+  <section id="faq">
+    <h2><span class="sec-num">6</span>常见问题</h2>
+
+    <div class="faq-item">
+      <div class="faq-q">Q1：第一次运行 <code>ech.exe</code> 时，Windows 弹出「Windows 已保护你的电脑」怎么办？</div>
+      <p class="faq-a">因为 <code>ech.exe</code> 是内部编译的工具，没有商业数字签名。弹窗时点击 <strong>「更多信息」→「仍要运行」</strong> 即可；如遇杀毒软件拦截，将其加入信任/白名单。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q2：安装完成后，敲 <code>ech help</code> 提示找不到命令？</div>
+      <p class="faq-a">环境变量 <code>PATH</code> 的更新只对<strong>新打开的终端</strong>生效。关掉当前窗口，重新打开一个 PowerShell / CMD 窗口再试；如果仍然找不到，可直接用完整路径 <code>%USERPROFILE%\.local\bin\ech.exe</code>。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q3：不是管理员账户，安装时提示「自动导出的计划任务没设好」怎么办？</div>
+      <p class="faq-a">这不影响任何查询和手动备份命令（随时运行 <code>ech backup</code> 即可备份）。如果需要开机自启，可以按 <code>Win + R</code> 输入 <code>shell:startup</code> 打开启动文件夹，新建一个快捷方式指向 <code>%USERPROFILE%\.local\bin\ech.exe watch</code>。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q4：怎么确认后台自动备份在正常工作？</div>
+      <p class="faq-a">打开 <code>%LOCALAPPDATA%\回响\同步日志.log</code>，每次会话有新内容、停笔 15 秒后都会记录一行导出和索引更新日志。也可以在「任务计划程序」里看到 <code>EchoRealtimeSync</code> 处于「正在运行」状态。</p>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">Q5：换新电脑时怎么把历史记录带走？</div>
+      <p class="faq-a">把你设置的备份文件夹整个拷到新电脑（或者直接同步同一个云盘目录），在新电脑上运行 <code>.\ech.exe install --root &lt;新电脑上的备份路径&gt;</code>，<code>ech</code> 会自动重建本地索引，所有历史会话立刻可查。</p>
+    </div>
+  </section>
+
+  <div class="footer">
+    ech-win v0.1.1 · Windows AI 会话备份与检索工具 ·
+    <a href="https://github.com/1145434396-boop/ech-win" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">GitHub 仓库</a> ·
+    致谢原版 <a href="https://github.com/cyanext/Echo" target="_blank" rel="noopener" style="color: var(--accent); text-decoration: none;">回响（Echo）</a>
+  </div>
+
+</div>
+
+<script>
+function copyCode(btn) {
+  const pre = btn.parentElement.querySelector('pre');
+  const text = pre ? pre.innerText : '';
+  const done = () => {
+    btn.textContent = '已复制';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = '复制';
+      btn.classList.remove('copied');
+    }, 1600);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, done) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); done(); } catch (e) {}
+  document.body.removeChild(ta);
+}
+</script>
+</body>
+</html>
