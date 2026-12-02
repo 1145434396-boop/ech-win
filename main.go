@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const version = "0.1.1"
+const version = "0.1.2"
 
 type opt struct {
 	Name    string `json:"name"`
