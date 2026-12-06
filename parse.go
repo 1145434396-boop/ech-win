@@ -654,3 +654,35 @@ func codexConversation(path string) (*Transcript, error) {
 	}
 	return t, nil
 }
+
+// firstUserText：会话里我的第一条消息（只读到它为止）：Claude 的斜杠命令写成「/ech context …」，Codex 去掉系统注入的段落
+func firstUserText(path string) string {
+	var text string
+	_ = eachLine(path, func(b []byte, _ int) error {
+		if len(b) == 0 {
+			return nil
+		}
+		d := decodeLine(b)
+		if d == nil {
+			return nil
+		}
+		switch str(d, "type") {
+		case "user":
+			if role, txt, ok := userRole(d); ok && (role == "user" || role == "command") {
+				text = txt
+			}
+		case "response_item":
+			p := obj(d, "payload")
+			if str(p, "type") == "message" && str(p, "role") == "user" {
+				if h, _ := codexUserParts(p); h != "" {
+					text = h
+				}
+			}
+		}
+		if text != "" {
+			return errStop
+		}
+		return nil
+	})
+	return text
+}

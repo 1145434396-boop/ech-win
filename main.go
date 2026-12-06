@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const version = "0.1.2"
+const version = "0.2.0"
 
 type opt struct {
 	Name    string `json:"name"`
@@ -41,8 +41,9 @@ var commands = func() []command {
 		{"find", "按关键词找会话和段（只读）。默认只找对话：我说的、回顾、阶段总结、AI 回的",
 			[]argSpec{{"关键词", true, "空格分开的几个词都要有；3 个字以上走全文索引"}},
 			[]opt{{Name: "--app", Arg: "claude|codex"}, {Name: "--since", Arg: "日期", Values: day}, {Name: "--until", Arg: "日期", Values: day}, project,
+				{Name: "--session", Arg: "会话", Desc: "只在这个会话里搜"},
 				{Name: "--limit", Arg: "20", Default: 20}, {Name: "--tools", Flag: true, Desc: "连工具调用和命令一起找"}, page, js}},
-		{"list", "按时间列会话、我的消息、Token、提交和版本（只读，默认最近 7 天）。提交是会话里做的 git commit",
+		{"list", "按时间列会话、我的消息、Token、提交和版本（只读，默认最近 7 天）。提交合并了会话记录与各台电脑备份的仓库提交记录",
 			nil,
 			[]opt{{Name: "--since", Arg: "日期", Default: "7d", Values: day}, {Name: "--until", Arg: "日期", Default: "今天", Values: day}, project, {Name: "--app", Arg: "claude|codex"},
 				{Name: "--detail", Flag: true, Desc: "每个会话带上日期范围里的各段，写法和 ech segs 一样"}, page, js}},
@@ -51,19 +52,21 @@ var commands = func() []command {
 		{"read", "把一段读成对话文字（只读）：ce57ce36#3 第 3 段，ce57ce36#L1200-1500 这几行；只写会话读最后一段，要接着这个会话做用 ech context",
 			[]argSpec{{"引用", true, "会话#段号、会话#L起-止，或只写会话"}},
 			[]opt{{Name: "--tools", Flag: true, Desc: "带上工具输出，每条前 2000 字"}, page, js}},
-		{"context", "续上一个会话：最近一次压缩的阶段总结和之后的全部对话，新会话开头读它就能接着做（只读）",
-			[]argSpec{{"会话", true, ""}}, []opt{{Name: "--tools", Flag: true}, page, js}},
+		{"context", "续上一个会话：最近一次压缩的阶段总结和之后的全部对话（只读）。带轮次时从那一轮分支：只读到那一轮为止，写成压缩后摘要的样子，调它的会话之后再查原会话不会出现那一轮之后的内容",
+			[]argSpec{{"会话", true, ""}, {"轮次", false, "第几轮（我的第几条消息，和对话页「N 次提问」同一个数法）"}}, []opt{{Name: "--tools", Flag: true}, page, js}},
 		{"resume", "会话的恢复命令（cd <文件夹> && claude --resume <ID>），贴到终端里接着聊原会话；本机的会话用本机的文件夹和纯净版 Claude Code（只读）",
 			[]argSpec{{"会话", true, ""}}, []opt{js}},
 		{"mv", "改名或移动文件夹，本机的会话和 Claude 记忆随之移动（会写：资源管理器里的文件夹、Claude Code 的会话和记忆位置、~/.codex/state_5.sqlite 的会话文件夹、备份）；旧路径已不存在时，或是指向新路径的软链时，只移动会话",
 			[]argSpec{{"旧路径", true, ""}, {"新路径", true, "是已有的文件夹时移入其中，和 move 一样"}},
 			[]opt{{Name: "--dry-run", Flag: true, Desc: "只说会做什么，不动文件"}, js}},
-		{"backup", "把本机的 Claude Code、Codex、Antigravity 会话导出进回响备份（只导出变了的），再更新索引", nil, nil},
+		{"backup", "把本机的 Claude Code、Codex、Antigravity 会话导出进回响备份，更新索引并同步本机 Git 仓库近半年提交记录", nil, nil},
 		{"index", "只更新索引，不导出", nil, nil},
 		{"watch", "常驻：本机会话有新内容、停笔 15 秒后自动导出并更新索引（开机自启由 ech install 设好）", nil,
 			[]opt{{Name: "--home", Arg: "用户目录", Desc: "以 SYSTEM 等别的身份运行时，用哪个用户的会话、索引和设置"}}},
-		{"install", "把 ech.exe 装到 ~/.local/bin 并加进 PATH，设好开机自动备份（ech watch）；可用 --root 指定备份文件夹（不存在会自动创建）", nil,
+		{"install", "把 ech.exe 装到 ~/.local/bin 并加进 PATH，自动安装 ech skill，并设好开机自动备份（ech watch）；可用 --root 指定备份文件夹（不存在会自动创建）", nil,
 			[]opt{{Name: "--root", Arg: "文件夹", Desc: "备份位置（本地文件夹或 iCloud 等同步盘，不存在会自动创建）"}, {Name: "--name", Arg: "电脑名", Desc: "本机在备份里的文件夹名，默认是 Windows 的计算机名"}}},
+		{"install-skill", "安装或更新内置的 ech skill 到 Claude Code / Codex / Antigravity（可用 --dir 指定额外目录）", nil,
+			[]opt{{Name: "--dir", Arg: "目录", Desc: "安装到指定的 skills 目录（不填则自动识别本机 AI 客户端目录）"}}},
 		{"config", "看现在用的设置：备份位置、本机导出哪些会话、路径映射、索引位置；--root、--name 改备份位置和本机在备份里的电脑名", nil,
 			[]opt{{Name: "--root", Arg: "文件夹", Desc: "备份位置：放各台电脑备份文件夹的那一级（不存在会自动创建）"}, {Name: "--name", Arg: "电脑名", Desc: "本机在备份里的文件夹名，默认是 Windows 的计算机名"}, js}},
 		{"schema", "各命令的参数（JSON）", []argSpec{{"命令", false, ""}}, nil},
@@ -155,6 +158,8 @@ func run(a Args) (string, error) {
 		err = cmdWatch()
 	case "install":
 		out, err = cmdInstall(a)
+	case "install-skill":
+		out, err = cmdInstallSkill(a)
 	case "config":
 		out, err = cmdConfig(a)
 	case "schema":
@@ -173,6 +178,9 @@ func run(a Args) (string, error) {
 	if !a.flags["json"] {
 		if n := staleNotice(a.cmd); n != "" {
 			out += "\n\n" + n
+		}
+		if n := skillNotice(a.cmd); n != "" {
+			out += "\n" + n
 		}
 	}
 	return out, nil

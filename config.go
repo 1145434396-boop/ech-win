@@ -301,15 +301,48 @@ func mapCwd(raw string) string {
 	return norm
 }
 
-// unmapCwd：Mac 路径换回本机的路径（恢复命令用），对不上时原样返回
+// unmapCwd：Mac 路径换回本机的路径（恢复命令与 Git 扫描用）：先找完整存在的路径，再退而求其次找父目录存在的路径
 func unmapCwd(p string) string {
 	for _, m := range cfg.PathMap {
 		if p == m.Mac || strings.HasPrefix(p, m.Mac+"/") {
 			cand := filepath.FromSlash(normWin(m.Win) + p[len(m.Mac):])
-			if exists(cand) || exists(filepath.Dir(cand)) {
+			if exists(cand) {
+				return cand
+			}
+		}
+	}
+	for _, m := range cfg.PathMap {
+		if p == m.Mac || strings.HasPrefix(p, m.Mac+"/") {
+			cand := filepath.FromSlash(normWin(m.Win) + p[len(m.Mac):])
+			if exists(filepath.Dir(cand)) {
 				return cand
 			}
 		}
 	}
 	return filepath.FromSlash(p)
+}
+
+// unmapAllCwds：同一 Mac 路径对应多条 PathMap 时（例如 iCloud 目录和本地代码目录），返回所有本机存在的路径
+func unmapAllCwds(p string) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(cand string) {
+		c := filepath.Clean(cand)
+		k := strings.ToLower(c)
+		if !seen[k] && exists(c) {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	for _, m := range cfg.PathMap {
+		if p == m.Mac || strings.HasPrefix(p, m.Mac+"/") {
+			add(filepath.FromSlash(normWin(m.Win) + p[len(m.Mac):]))
+		}
+	}
+	if len(out) == 0 {
+		if c := filepath.FromSlash(p); exists(c) {
+			out = append(out, filepath.Clean(c))
+		}
+	}
+	return out
 }

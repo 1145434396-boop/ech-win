@@ -255,6 +255,21 @@ func cmdFind(a Args) (string, error) {
 		}
 		rows.Close()
 	}
+	if k := a.opt["session"]; k != "" {
+		f, err := resolve(db, k)
+		if err != nil {
+			return "", err
+		}
+		if files == nil {
+			files = map[int64]bool{f.fid: true}
+		} else {
+			keep := files[f.fid]
+			files = map[int64]bool{}
+			if keep {
+				files[f.fid] = true
+			}
+		}
+	}
 	roles := []string{"我", "回顾", "总结", "AI"}
 	if a.flags["tools"] {
 		roles = nil
@@ -263,6 +278,19 @@ func cmdFind(a Args) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// 从这里分出来的会话：原会话分支那一轮之后的不出现
+	cut := len(hits)
+	if cut > 0 {
+		var kept []Hit
+		for _, h := range hits {
+			if lim, ok := branchLimit(db, h.SID); ok && h.Line > lim {
+				continue
+			}
+			kept = append(kept, h)
+		}
+		hits = kept
+	}
+	hidden := cut - len(hits)
 	anchor := anchorOf(q)
 	mods := modules(db)
 	seg := func(h Hit) (int, []string) {
@@ -279,13 +307,13 @@ func cmdFind(a Args) (string, error) {
 		}
 		return role + "：" + snippet(text, "", 30, 30)
 	}
-	cut := func(h Hit) string { return snippet(h.Text, anchor, 60, 60) }
+	cutText := func(h Hit) string { return snippet(h.Text, anchor, 60, 60) }
 	if a.flags["json"] {
 		var out []map[string]any
 		for _, h := range hits {
 			n, v := seg(h)
 			out = append(out, map[string]any{"ref": fmt.Sprintf("%s#%d", shortID(h.SID), n), "session": h.SID, "title": h.Title, "computer": h.Computer,
-				"app": h.App, "seg": n, "versions": nonNil(v), "line": h.Line, "role": h.Role, "ts": isoBJ(h.TS), "text": cut(h)})
+				"app": h.App, "seg": n, "versions": nonNil(v), "line": h.Line, "role": h.Role, "ts": isoBJ(h.TS), "text": cutText(h)})
 		}
 		if out == nil {
 			out = []map[string]any{}
@@ -293,7 +321,11 @@ func cmdFind(a Args) (string, error) {
 		return toJSON(out), nil
 	}
 	if len(hits) == 0 {
-		return indexHead(db) + "\n没有找到「" + q + "」。今天刚聊的内容要先运行 ech backup。", nil
+		msg := indexHead(db) + "\n没有找到「" + q + "」。今天刚聊的内容要先运行 ech backup。"
+		if hidden > 0 {
+			msg += "（分支之后的内容不显示）"
+		}
+		return msg, nil
 	}
 	head := fmt.Sprintf("%s，找到 %d 处", indexHead(db), len(hits))
 	if len(hits) == limit {
@@ -322,15 +354,27 @@ func cmdFind(a Args) (string, error) {
 			if b := around("SELECT role, text FROM lines WHERE fid=? AND line<? ORDER BY line DESC LIMIT 1", h); b != "" {
 				out = append(out, "    · "+b)
 			}
-			out = append(out, "    ▶ "+h.Role+"："+cut(h))
+			out = append(out, "    ▶ "+h.Role+"："+cutText(h))
 			if b := around("SELECT role, text FROM lines WHERE fid=? AND line>? ORDER BY line LIMIT 1", h); b != "" {
 				out = append(out, "    · "+b)
 			}
 		}
 	}
+	if hidden > 0 {
+		out = append(out, "\n（分支之后的内容不显示）")
+	}
 	n0, _ := seg(hits[0])
 	out = append(out, fmt.Sprintf("\n读某一段：ech read <会话>#<段号>，比如 ech read %s#%d", shortID(hits[0].SID), n0))
-	return paged(strings.Join(out, "\n"), a, append([]string{"ech", "find"}, a.pos...)), nil
+	again := append([]string{"ech", "find"}, a.pos...)
+	for _, k := range []string{"app", "since", "until", "project", "session", "limit"} {
+		if v := a.opt[k]; v != "" {
+			again = append(again, "--"+k, v)
+		}
+	}
+	if a.flags["tools"] {
+		again = append(again, "--tools")
+	}
+	return paged(strings.Join(out, "\n"), a, again), nil
 }
 
 func nonNil(v []string) []string {
@@ -460,6 +504,19 @@ func cmdSegs(a Args) (string, error) {
 		return "", err
 	}
 	list := loadSegs(db, f.fid, modules(db))
+	lim, limited := branchLimit(db, f.sid)
+	if limited {
+		var kept []Seg
+		for _, s := range list {
+			if s.L0 <= lim {
+				if s.L1 > lim {
+					s.L1 = lim
+				}
+				kept = append(kept, s)
+			}
+		}
+		list = kept
+	}
 	if a.flags["json"] {
 		var ss []map[string]any
 		for _, s := range list {
@@ -470,6 +527,9 @@ func cmdSegs(a Args) (string, error) {
 	out := []string{fmt.Sprintf("%s · %s · %s，%d 段（%s）", f.title, f.computer, shortID(f.sid), len(list), indexHead(db))}
 	for _, s := range list {
 		out = append(out, segText(s, f.sid, "  ")...)
+	}
+	if limited {
+		out = append(out, "  （分支之后的内容不显示）")
 	}
 	out = append(out, "\n读某一段：ech read "+shortID(f.sid)+"#<段号>")
 	return paged(strings.Join(out, "\n"), a, []string{"ech", "segs", a.pos[0]}), nil
@@ -523,12 +583,12 @@ func cmdRead(a Args) (string, error) {
 			hi = next - 1
 		}
 	}
-	return render(f, lo, hi, label, a, append([]string{"ech", "read"}, a.pos...))
+	return render(db, f, lo, hi, label, a, append([]string{"ech", "read"}, a.pos...))
 }
 
 func cmdContext(a Args) (string, error) {
 	if len(a.pos) == 0 {
-		return "", failf("用法：ech context <会话>")
+		return "", failf("用法：ech context <会话> [<轮次>]")
 	}
 	db, err := openIndex()
 	if err != nil {
@@ -539,17 +599,24 @@ func cmdContext(a Args) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if len(a.pos) > 1 {
+		return branchContextCmd(db, f, a)
+	}
+	lim := int(^uint(0) >> 1)
+	if l, ok := branchLimit(db, f.sid); ok {
+		lim = l
+	}
 	lo, label := 0, "从头"
 	var n, l0 int
-	if db.QueryRow("SELECT n, l0 FROM segs WHERE fid=? AND kind='压缩' ORDER BY n DESC LIMIT 1", f.fid).Scan(&n, &l0) == nil {
+	if db.QueryRow("SELECT n, l0 FROM segs WHERE fid=? AND kind='压缩' AND l0<=? ORDER BY n DESC LIMIT 1", f.fid, lim).Scan(&n, &l0) == nil {
 		lo, label = l0, fmt.Sprintf("第 %d 段起（最近一次压缩之后）", n)
 	}
 	recap := ""
 	var ts, text string
-	if db.QueryRow("SELECT ts, text FROM lines WHERE fid=? AND role='回顾' ORDER BY line DESC LIMIT 1", f.fid).Scan(&ts, &text) == nil {
+	if db.QueryRow("SELECT ts, text FROM lines WHERE fid=? AND role='回顾' AND line<=? ORDER BY line DESC LIMIT 1", f.fid, lim).Scan(&ts, &text) == nil {
 		recap = "最近一次回顾（" + hm(ts) + "）：" + text
 	}
-	body, err := render(f, lo, int(^uint(0)>>1), label, a, append([]string{"ech", "context"}, a.pos...))
+	body, err := render(db, f, lo, int(^uint(0)>>1), label, a, append([]string{"ech", "context"}, a.pos...))
 	if err != nil || recap == "" || a.flags["json"] || a.page() > 1 {
 		return body, err
 	}
@@ -561,12 +628,62 @@ func cmdContext(a Args) (string, error) {
 	return parts[0] + "\n" + recap + "\n" + rest, nil
 }
 
-func render(f *fileRef, lo, hi int, label string, a Args, again []string) (string, error) {
+// branchContextCmd：从这里分支：ech context <会话> <轮次>，只读到这一轮为止，写成压缩后摘要的样子
+func branchContextCmd(db *sql.DB, f *fileRef, a Args) (string, error) {
+	n, err := strconv.Atoi(a.pos[1])
+	if err != nil || n <= 0 {
+		return "", failf("轮次写数字：ech context <会话> <轮次>")
+	}
+	c, err := conversation(f.path)
+	if err != nil {
+		return "", err
+	}
+	total := userCount(c.Turns)
+	if n > total {
+		return "", failf(fmt.Sprintf("这个会话只有 %d 轮", total))
+	}
+	// 自己就是分出来的、原会话又被问到更后面的轮次：最多到分支那一轮
+	if lim, ok := branchLimit(db, f.sid); ok {
+		allowed := 0
+		for _, t := range c.Turns {
+			if t.Role == "user" && t.Line <= lim {
+				allowed++
+			}
+		}
+		if n > allowed {
+			n = allowed
+		}
+	}
+	_, end, ok := turnRange(c.Turns, n)
+	if !ok {
+		return "", failf(fmt.Sprintf("这个会话只有 %d 轮", total))
+	}
+	endLimit := end
+	if endLimit > 1<<31-1 {
+		endLimit = 1<<31 - 1
+	}
+	var commit *branchCommit
+	var chash, cdir string
+	if db.QueryRow("SELECT hash, dir FROM commits WHERE fid=? AND line<=? ORDER BY line DESC LIMIT 1", f.fid, endLimit).Scan(&chash, &cdir) == nil && chash != "" {
+		commit = &branchCommit{hash: chash, dir: cdir}
+	}
+	text, _ := branchContextText(c.Turns, n, shortID(f.sid), f.cwd, commit, 15000, 20000)
+	if a.flags["json"] {
+		return toJSON(map[string]any{"session": f.sid, "title": f.title, "turn": n, "text": text}), nil
+	}
+	return text, nil
+}
+
+func render(db *sql.DB, f *fileRef, lo, hi int, label string, a Args, again []string) (string, error) {
 	c, err := conversation(f.path)
 	if err != nil {
 		return "", err
 	}
 	tools := a.flags["tools"]
+	lim, limited := branchLimit(db, f.sid)
+	if limited && lim < hi {
+		hi = lim
+	}
 	head := fmt.Sprintf("%s · %s · %s · %s", f.title, f.computer, shortID(f.sid), label)
 	if lo > 0 {
 		head += fmt.Sprintf("（第 %d 行起）", lo)
@@ -633,6 +750,9 @@ func render(f *fileRef, lo, hi int, label string, a Args, again []string) (strin
 	}
 	if len(out) == 1 {
 		out = append(out, "（这一段没有对话）")
+	}
+	if limited {
+		out = append(out, "\n（分支之后的内容不显示）")
 	}
 	if tools {
 		again = append(again, "--tools")
@@ -712,12 +832,12 @@ func cmdResume(a Args) (string, error) {
 // MARK: list
 
 type listRow struct {
-	fid                                        int64
-	last, proj, title, sid, app, computer, cwd string
-	m                                          int
-	tok                                        float64
-	commits                                    []CommitRow
-	repos                                      []string
+	fid                                                    int64
+	last, start, end, proj, title, sid, app, computer, cwd string
+	m                                                      int
+	tok                                                    float64
+	commits                                                []CommitRow
+	repos                                                  []string
 }
 
 func fmtTok(t float64) string {
@@ -739,7 +859,7 @@ func cmdList(a Args) (string, error) {
 	defer db.Close()
 	detail := a.flags["detail"]
 	mods := modules(db)
-	rows, err := db.Query(`SELECT f.id, f.sid, f.app, f.computer, f.title, f.cwd, MAX(d.day), SUM(d.m), SUM(d.tok),
+	rows, err := db.Query(`SELECT f.id, f.sid, f.app, f.computer, f.title, f.cwd, f.start, f.end, MAX(d.day), SUM(d.m), SUM(d.tok),
 		(SELECT SUM(tok) FROM days x WHERE x.fid = f.id)
 		FROM days d JOIN files f ON f.id = d.fid WHERE f.hidden = 0 AND d.day BETWEEN ? AND ? GROUP BY f.id`, from, to)
 	if err != nil {
@@ -750,21 +870,21 @@ func cmdList(a Args) (string, error) {
 	for rows.Next() {
 		r := &listRow{}
 		var all float64
-		rows.Scan(&r.fid, &r.sid, &r.app, &r.computer, &r.title, &r.cwd, &r.last, &r.m, &r.tok, &all)
+		rows.Scan(&r.fid, &r.sid, &r.app, &r.computer, &r.title, &r.cwd, &r.start, &r.end, &r.last, &r.m, &r.tok, &all)
 		byID[r.fid] = r
 		totalTok[r.fid] = all
 	}
 	rows.Close()
 	// 提交：按北京时间的日期落在范围里的
 	lo, hi := utcBound(from, false), utcBound(to, true)
-	crow, err := db.Query(`SELECT c.fid, c.line, c.ts, c.hash, c.subject, c.dir, f.sid, f.app, f.computer, f.title, f.cwd FROM commits c JOIN files f ON f.id = c.fid
+	crow, err := db.Query(`SELECT c.fid, c.line, c.ts, c.hash, c.subject, c.dir, f.sid, f.app, f.computer, f.title, f.cwd, f.start, f.end FROM commits c JOIN files f ON f.id = c.fid
 		WHERE f.hidden = 0 AND c.ts >= ? AND c.ts < ? ORDER BY c.ts`, lo, hi)
 	if err == nil {
 		for crow.Next() {
 			var c CommitRow
 			var fid int64
 			r := &listRow{}
-			crow.Scan(&fid, &c.Line, &c.TS, &c.Hash, &c.Subject, &c.Dir, &r.sid, &r.app, &r.computer, &r.title, &r.cwd)
+			crow.Scan(&fid, &c.Line, &c.TS, &c.Hash, &c.Subject, &c.Dir, &r.sid, &r.app, &r.computer, &r.title, &r.cwd, &r.start, &r.end)
 			if byID[fid] == nil {
 				r.fid, r.last = fid, bjDay(c.TS)
 				byID[fid] = r
@@ -777,6 +897,8 @@ func cmdList(a Args) (string, error) {
 		}
 		crow.Close()
 	}
+	// 合并各台电脑备份的 git/*.json 提交记录，并去重分叉/复制会话的重复提交
+	mergeGitLogsIntoList(byID, cfg.Root, from, to)
 	var list []*listRow
 	for fid, r := range byID {
 		if app := a.opt["app"]; app != "" && r.app != app {
@@ -931,6 +1053,9 @@ func cmdBackup() (string, error) {
 		return "", err
 	}
 	out = append(out, fmt.Sprintf("索引：%d 个会话，更新 %d 个，删掉 %d 个，%.1f 秒", ix.total, ix.changed, ix.removed, ix.seconds))
+	if gn, gs := syncGitLogs(); findGit() != "" {
+		out = append(out, fmt.Sprintf("提交记录：写了 %d 个仓库，%.1f 秒", gn, gs))
+	}
 	return strings.Join(out, "\n"), nil
 }
 

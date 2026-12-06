@@ -81,6 +81,9 @@ func exportAndIndex(srcs []Source) {
 	} else if ix.changed > 0 || ix.removed > 0 {
 		wlog(fmt.Sprintf("索引：更新 %d 个，删掉 %d 个，%.1f 秒", ix.changed, ix.removed, ix.seconds))
 	}
+	if gn, gs := syncGitLogs(); gn > 0 {
+		wlog(fmt.Sprintf("提交记录：写了 %d 个仓库，%.1f 秒", gn, gs))
+	}
 }
 
 // cmdWatch：常驻，每 5 秒看一眼各来源；有变化、停笔 15 秒后导出并更新索引。同一时间只跑一个
@@ -191,6 +194,11 @@ func cmdInstall(a Args) (string, error) {
 		out = append(out, "加进 PATH 失败："+err.Error())
 	} else if added {
 		out = append(out, "已把 "+binDir()+" 加进用户 PATH（新开的终端生效）")
+	}
+	if sOut, err := cmdInstallSkill(Args{opt: map[string]string{}, flags: map[string]bool{}}); err != nil {
+		out = append(out, "安装 ech skill 失败："+err.Error())
+	} else {
+		out = append(out, sOut)
 	}
 	out = append(out, installTask(dst))
 	return strings.Join(out, "\n"), nil
