@@ -222,6 +222,9 @@ func isCodexFile(path string) bool {
 }
 
 func conversation(path string) (*Transcript, error) {
+	if isAntigravityFile(path) {
+		return antigravityConversation(path)
+	}
 	if isCodexFile(path) {
 		return codexConversation(path)
 	}
@@ -669,6 +672,10 @@ func firstUserText(path string) string {
 		switch str(d, "type") {
 		case "user":
 			if role, txt, ok := userRole(d); ok && (role == "user" || role == "command") {
+				text = txt
+			}
+		case "USER_INPUT":
+			if txt := agExtractUserRequest(str(d, "content")); txt != "" {
 				text = txt
 			}
 		case "response_item":

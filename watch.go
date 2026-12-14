@@ -56,9 +56,11 @@ func fingerprint(s Source) string {
 			add(f.src)
 		}
 	case "antigravity":
-		for _, e := range listDir(filepath.Join(s.Dir, "brain")) {
-			if p := agTranscript(filepath.Join(s.Dir, "brain", e.Name())); p != "" {
-				add(p)
+		for _, root := range agRoots(s.Dir) {
+			for _, e := range listDir(filepath.Join(root, "brain")) {
+				if p := agTranscript(filepath.Join(root, "brain", e.Name())); p != "" {
+					add(p)
+				}
 			}
 		}
 	}
@@ -103,25 +105,27 @@ func cmdWatch() error {
 	}
 	wlog(fmt.Sprintf("=== ech watch 启动（%s）===", version))
 	exportAndIndex(cfg.Sources)
+	sourceKey := func(s Source) string { return s.Computer + "|" + s.Kind + "|" + s.Dir }
 	last := map[string]string{}
 	for _, s := range cfg.Sources {
-		last[s.Computer] = fingerprint(s)
+		last[sourceKey(s)] = fingerprint(s)
 	}
 	dirty := map[string]bool{}
 	var lastEvent time.Time
 	for {
 		time.Sleep(5 * time.Second)
 		for _, s := range cfg.Sources {
-			if fp := fingerprint(s); fp != last[s.Computer] {
-				last[s.Computer] = fp
-				dirty[s.Computer] = true
+			k := sourceKey(s)
+			if fp := fingerprint(s); fp != last[k] {
+				last[k] = fp
+				dirty[k] = true
 				lastEvent = time.Now()
 			}
 		}
 		if len(dirty) > 0 && time.Since(lastEvent) >= 15*time.Second {
 			var todo []Source
 			for _, s := range cfg.Sources {
-				if dirty[s.Computer] {
+				if dirty[sourceKey(s)] {
 					todo = append(todo, s)
 				}
 			}

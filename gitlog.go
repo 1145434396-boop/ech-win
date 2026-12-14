@@ -487,7 +487,7 @@ func writeGitLogs(dirs []string, computerDir string, now time.Time, keepTemp boo
 					var old GitLogRecord
 					if json.Unmarshal(b, &old) == nil {
 						for _, x := range old.Commits {
-							if !have[x.H] && len(x.D) >= 10 && x.D[:10] < since {
+							if !have[x.H] && bjDay(x.D) != "" && bjDay(x.D) < since {
 								kept = append(kept, x)
 							}
 						}

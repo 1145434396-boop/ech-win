@@ -2,23 +2,19 @@ package main
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"math"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 	"time"
-
-	"github.com/google/uuid"
 )
 
-// 把本机的会话导出进回响备份：Claude Code 的会话只换工作目录（Windows 路径映射成 Mac 上同一个项目），
-// Antigravity 的对话转成 Claude Code 的格式。写法和 Mac 版回响读的一致，备份记录.json、备份日志.jsonl 沿用原来导出脚本的格式
+// 把本机的会话导出进回响备份：Claude Code 和 Codex 的会话只换工作目录（Windows 路径映射成 Mac 上同一个项目），
+// Antigravity 按原生格式（<电脑名>/antigravity/sessions/*.jsonl + session_index.jsonl）备份，和 Mac 版回响 v0.21.1 完全一致
 
 type stateEntry struct {
 	Mtime   float64 `json:"mtime"`
@@ -55,7 +51,14 @@ func (s Source) outProjects() string {
 	return filepath.Join(cfg.Root, s.Computer, "claude", "projects")
 }
 func (s Source) stateFile() string {
-	return filepath.Join(cfg.Root, s.Computer, "claude", "备份记录.json")
+	sub := "claude"
+	switch s.Kind {
+	case "codex":
+		sub = "codex"
+	case "antigravity":
+		sub = "antigravity"
+	}
+	return filepath.Join(cfg.Root, s.Computer, sub, "备份记录.json")
 }
 func (s Source) logFile() string { return filepath.Join(cfg.Root, s.Computer, "备份日志.jsonl") }
 
@@ -83,8 +86,11 @@ func writeInPlace(p string, data []byte) error {
 
 func appendLog(s Source, r exportResult, in int64) {
 	app := "claude"
-	if s.Kind == "codex" {
+	switch s.Kind {
+	case "codex":
 		app = "codex"
+	case "antigravity":
+		app = "antigravity"
 	}
 	l := logLine{App: app, Source: s.Tag, Failed: len(r.Failed), Files: r.Checked, In: in, Out: r.OutBytes,
 		Sec: math.Round(r.Seconds*100) / 100, T: time.Now().UTC().Format("2006-01-02T15:04:05Z"), Written: r.Written}
@@ -241,178 +247,6 @@ func exportClaude(s Source) (exportResult, error) {
 	return r, nil
 }
 
-// MARK: Antigravity
-
-type agMeta struct{ title, workspace, parent string }
-
-func loadAGMeta(base string) map[string]agMeta {
-	out := map[string]agMeta{}
-	p := filepath.Join(base, "conversation_summaries.db")
-	if !exists(p) {
-		return out
-	}
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(p)+"?mode=ro&_pragma=busy_timeout(5000)")
-	if err != nil {
-		return out
-	}
-	defer db.Close()
-	rows, err := db.Query("SELECT conversation_id, title, workspace_uris, parent_conversation_id FROM conversation_summaries")
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "读取 Antigravity 的 conversation_summaries.db 失败，按默认文件夹导出：", err)
-		return out
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var cid string
-		var title, uris, parent sql.NullString
-		if rows.Scan(&cid, &title, &uris, &parent) != nil {
-			continue
-		}
-		ws := ""
-		var list []string
-		if json.Unmarshal([]byte(uris.String), &list) == nil && len(list) > 0 {
-			ws = uriToPath(list[0])
-		}
-		out[cid] = agMeta{trim(title.String), ws, trim(parent.String)}
-	}
-	return out
-}
-
-func uriToPath(u string) string {
-	if s, err := url.PathUnescape(u); err == nil {
-		u = s
-	}
-	u = strings.TrimPrefix(u, "file:///")
-	return strings.ReplaceAll(u, `\`, "/")
-}
-
-var userReq = regexp.MustCompile(`(?s)<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>`)
-var addMeta = regexp.MustCompile(`(?s)<ADDITIONAL_METADATA>.*?</ADDITIONAL_METADATA>`)
-var settingsChange = regexp.MustCompile(`(?s)<USER_SETTINGS_CHANGE>.*?</USER_SETTINGS_CHANGE>`)
-
-func agUserText(raw string) string {
-	if m := userReq.FindStringSubmatch(raw); m != nil {
-		return trim(m[1])
-	}
-	return trim(settingsChange.ReplaceAllString(addMeta.ReplaceAllString(raw, ""), ""))
-}
-
-// 输出的记录：字段顺序和原来的导出脚本一致
-type agUserMsg struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
-}
-type agText struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
-}
-type agUsage struct {
-	InputTokens     float64 `json:"input_tokens"`
-	OutputTokens    float64 `json:"output_tokens"`
-	CacheReadTokens float64 `json:"cache_read_input_tokens"`
-}
-type agAsstMsg struct {
-	ID      string   `json:"id"`
-	Type    string   `json:"type"`
-	Role    string   `json:"role"`
-	Model   string   `json:"model"`
-	Content []agText `json:"content"`
-	Usage   *agUsage `json:"usage,omitempty"`
-}
-type agRecord struct {
-	ParentUUID  *string `json:"parentUuid"`
-	IsSidechain bool    `json:"isSidechain"`
-	UserType    string  `json:"userType"`
-	Cwd         string  `json:"cwd"`
-	SessionID   string  `json:"sessionId"`
-	Version     string  `json:"version"`
-	Type        string  `json:"type"`
-	Message     any     `json:"message"`
-	UUID        string  `json:"uuid"`
-	Timestamp   string  `json:"timestamp"`
-}
-type agTitle struct {
-	Type        string `json:"type"`
-	CustomTitle string `json:"customTitle"`
-	SessionID   string `json:"sessionId"`
-}
-
-// stepStr：和原脚本里 Python 的 f"{d.get('step_index')}" 一样，没有时写 None
-func stepStr(v any) string {
-	switch x := v.(type) {
-	case nil:
-		return "None"
-	case json.Number:
-		return x.String()
-	case string:
-		return x
-	}
-	return fmt.Sprint(v)
-}
-
-func agUUID(cid, kind string, step any) string {
-	return uuid.NewSHA1(uuid.NameSpaceURL, []byte("ag:"+cid+":"+kind+":"+stepStr(step))).String()
-}
-
-func convertAG(src, cid, cwd, title string) ([][]byte, error) {
-	var out [][]byte
-	var parent *string
-	err := eachLine(src, func(b []byte, _ int) error {
-		d := decodeLine(b)
-		if d == nil {
-			return nil
-		}
-		ts := str(d, "created_at")
-		if ts == "" {
-			ts = time.Now().UTC().Format("2006-01-02T15:04:05Z")
-		}
-		rec := agRecord{ParentUUID: parent, UserType: "external", Cwd: cwd, SessionID: cid, Version: "antigravity-bridge-1.0", Timestamp: ts}
-		switch str(d, "type") {
-		case "USER_INPUT":
-			txt := agUserText(str(d, "content"))
-			if txt == "" {
-				return nil
-			}
-			rec.Type, rec.UUID = "user", agUUID(cid, "u", d["step_index"])
-			rec.Message = agUserMsg{"user", txt}
-		case "PLANNER_RESPONSE":
-			txt := trim(str(d, "content"))
-			if txt == "" {
-				return nil
-			}
-			model := str(d, "model")
-			if model == "" {
-				model = "antigravity"
-			}
-			m := agAsstMsg{ID: "msg_ag_" + prefixRunes(cid, 8) + "_" + stepStr(d["step_index"]), Type: "message", Role: "assistant", Model: model,
-				Content: []agText{{"text", txt}}}
-			if d["input_tokens"] != nil || d["output_tokens"] != nil {
-				m.Usage = &agUsage{num(d["input_tokens"]), num(d["output_tokens"]), num(d["cache_read_tokens"])}
-			}
-			rec.Type, rec.UUID, rec.Message = "assistant", agUUID(cid, "a", d["step_index"]), m
-		default:
-			return nil
-		}
-		u := rec.UUID
-		parent = &u
-		out = append(out, compactJSON(rec))
-		return nil
-	})
-	if err == nil && title != "" && len(out) > 0 {
-		out = append(out, compactJSON(agTitle{"custom-title", "[AG] " + title, cid}))
-	}
-	return out, err
-}
-
-// mapCwdAndSlug：Antigravity 对话的工作区 → 映射后的路径和项目文件夹名；没选工作区的算在 defaultCwd
-func mapCwdAndSlug(ws string) (string, string) {
-	if ws == "" {
-		ws = cfg.DefaultCwd
-	}
-	cwd := mapCwd(ws)
-	return cwd, slugOf(cwd)
-}
-
 // MARK: Codex
 
 // codexFile：一个要导出的 Codex 文件和它在备份里的位置（codex/ 下）
@@ -511,70 +345,6 @@ func agTranscript(cdir string) string {
 	return ""
 }
 
-func exportAG(s Source) (exportResult, error) {
-	t0 := time.Now()
-	r := exportResult{Source: s}
-	brain := filepath.Join(s.Dir, "brain")
-	if !exists(brain) {
-		return r, nil
-	}
-	out := s.outProjects()
-	os.MkdirAll(out, 0o755)
-	meta := loadAGMeta(s.Dir)
-	state := loadState(s.stateFile())
-	var in int64
-	for _, e := range listDir(brain) {
-		if !e.IsDir() {
-			continue
-		}
-		cid := e.Name()
-		m := meta[cid]
-		if m.parent != "" { // 子代理的对话不导出
-			continue
-		}
-		src := agTranscript(filepath.Join(brain, cid))
-		if src == "" {
-			continue
-		}
-		r.Checked++
-		info, err := os.Stat(src)
-		if err != nil {
-			continue
-		}
-		cwd, slug := mapCwdAndSlug(m.workspace)
-		rel := slug + "/" + cid + ".jsonl"
-		outPath := filepath.Join(out, slug, cid+".jsonl")
-		if old, ok := state[rel]; ok && sameStamp(old, info) && exists(outPath) {
-			continue
-		}
-		recs, err := convertAG(src, cid, cwd, m.title)
-		if err != nil {
-			r.Failed = append(r.Failed, cid+"："+err.Error())
-			continue
-		}
-		if len(recs) == 0 {
-			continue
-		}
-		data := append(bytes.Join(recs, []byte("\n")), '\n')
-		if err := writeInPlace(outPath, data); err != nil {
-			r.Failed = append(r.Failed, cid+"："+err.Error())
-			continue
-		}
-		in += info.Size()
-		r.OutBytes += int64(len(data))
-		r.Written++
-		state[rel] = stateEntry{Mtime: fileStamp(info), Size: info.Size()}
-	}
-	if err := saveState(s.stateFile(), state); err != nil {
-		return r, err
-	}
-	r.Seconds = time.Since(t0).Seconds()
-	if r.Written > 0 {
-		appendLog(s, r, in)
-	}
-	return r, nil
-}
-
 func exportSource(s Source) (exportResult, error) {
 	if cfg.Root == "" || !exists(cfg.Root) {
 		return exportResult{Source: s}, failf("找不到回响备份文件夹：在 " + configPath() + " 里写上 root，或设置环境变量 ECH_ROOT")
@@ -642,21 +412,27 @@ func pending() []pendingItem {
 				}
 			}
 		case "antigravity":
-			brain := filepath.Join(s.Dir, "brain")
-			meta := loadAGMeta(s.Dir)
-			for _, e := range listDir(brain) {
-				m := meta[e.Name()]
-				src := agTranscript(filepath.Join(brain, e.Name()))
-				if !e.IsDir() || m.parent != "" || src == "" {
-					continue
-				}
-				info, err := os.Stat(src)
-				if err != nil {
-					continue
-				}
-				_, slug := mapCwdAndSlug(m.workspace)
-				if o, ok := state[slug+"/"+e.Name()+".jsonl"]; !ok || !sameStamp(o, info) {
-					out = append(out, pendingItem{e.Name(), s.Computer, info.ModTime()})
+			seen := map[string]bool{}
+			for _, root := range agRoots(s.Dir) {
+				brain := filepath.Join(root, "brain")
+				for _, e := range listDir(brain) {
+					cid := e.Name()
+					if !e.IsDir() || seen[cid] {
+						continue
+					}
+					src := agTranscript(filepath.Join(brain, cid))
+					if src == "" {
+						continue
+					}
+					seen[cid] = true
+					info, err := os.Stat(src)
+					if err != nil || info.Size() == 0 {
+						continue
+					}
+					rel := "brain/" + cid + "/.system_generated/logs/transcript_full.jsonl"
+					if o, ok := state[rel]; !ok || !sameStamp(o, info) {
+						out = append(out, pendingItem{cid, s.Computer, info.ModTime()})
+					}
 				}
 			}
 		}

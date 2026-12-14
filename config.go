@@ -65,9 +65,13 @@ func isDir(p string) bool { st, err := os.Stat(p); return err == nil && st.IsDir
 
 // MARK: 找备份位置
 
-// isComputerDir：一台电脑的备份文件夹（有备份日志，或 claude/、codex/ 里有备份记录）
+// isComputerDir：一台电脑的备份文件夹（有备份日志，或 claude/、codex/、antigravity/ 里有备份记录）
 func isComputerDir(p string) bool {
-	return exists(filepath.Join(p, "备份日志.jsonl")) || exists(filepath.Join(p, "claude", "备份记录.json")) || exists(filepath.Join(p, "codex", "备份记录.json"))
+	return exists(filepath.Join(p, "备份日志.jsonl")) ||
+		exists(filepath.Join(p, "claude", "备份记录.json")) ||
+		exists(filepath.Join(p, "codex", "备份记录.json")) ||
+		exists(filepath.Join(p, "antigravity", "备份记录.json")) ||
+		exists(filepath.Join(p, "antigravity", "session_index.jsonl"))
 }
 
 // icloudRoots：本机的 iCloud 云盘文件夹（iCloud for Windows 默认在 %USERPROFILE%\iCloudDrive，也常被挪到别的盘）
@@ -217,9 +221,9 @@ func defaultSources() []Source {
 	if codex := filepath.Join(home, ".codex"); isDir(filepath.Join(codex, "sessions")) || isDir(filepath.Join(codex, "archived_sessions")) {
 		out = append(out, Source{Kind: "codex", Dir: codex, Computer: name, Tag: "codex-win"})
 	}
-	// Antigravity 的对话转成 Claude Code 的格式放在 claude/ 下，和本机 Claude Code 的分开放一个文件夹，各记各的备份记录
-	if ag := filepath.Join(home, ".gemini", "antigravity"); isDir(filepath.Join(ag, "brain")) {
-		out = append(out, Source{Kind: "antigravity", Dir: ag, Computer: name + "-Antigravity", Tag: "antigravity"})
+	// Antigravity：原生格式放在 antigravity/ 下，默认自动合并 ~/.gemini/antigravity-cli（CLI 优先）与 ~/.gemini/antigravity
+	if len(agRoots("")) > 0 {
+		out = append(out, Source{Kind: "antigravity", Dir: "", Computer: name, Tag: "antigravity"})
 	}
 	return out
 }

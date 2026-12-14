@@ -132,9 +132,9 @@ func TestFindSessionAndBranchIsolation(t *testing.T) {
 	// 1. 不在分支里时：--session 只搜指定会话
 	os.Setenv("CLAUDE_CODE_SESSION_ID", "")
 	resetBranchCache()
-	out, err := cmdFind(Args{cmd: "find", pos: []string{"架构选型"}, opt: map[string]string{"session": "7c41e2a9"}, flags: map[string]bool{}})
+	out, err := cmdSearch(Args{cmd: "search", pos: []string{"架构选型"}, opt: map[string]string{"session": "7c41e2a9"}, flags: map[string]bool{}})
 	if err != nil {
-		t.Fatalf("cmdFind --session failed: %v", err)
+		t.Fatalf("cmdSearch --session failed: %v", err)
 	}
 	if !strings.Contains(out, "7c41e2a9") || strings.Contains(out, "99998888") {
 		t.Errorf("--session filter unexpected output:\n%s", out)
@@ -153,9 +153,9 @@ func TestFindSessionAndBranchIsolation(t *testing.T) {
 	os.Setenv("CLAUDE_CODE_SESSION_ID", branchSID)
 	resetBranchCache()
 
-	findOut, err := cmdFind(Args{cmd: "find", pos: []string{"XYZ999"}, opt: map[string]string{"session": "7c41e2a9"}, flags: map[string]bool{}})
+	findOut, err := cmdSearch(Args{cmd: "search", pos: []string{"XYZ999"}, opt: map[string]string{"session": "7c41e2a9"}, flags: map[string]bool{}})
 	if err != nil {
-		t.Fatalf("isolated find failed: %v", err)
+		t.Fatalf("isolated search failed: %v", err)
 	}
 	if strings.Contains(findOut, "隐藏尾巴") || !strings.Contains(findOut, "分支之后的内容不显示") {
 		t.Errorf("expected turn 3 hidden in find:\n%s", findOut)
@@ -278,7 +278,7 @@ func TestInstallSkill(t *testing.T) {
 	for _, want := range []string{
 		`version: "` + version + `"`,
 		"## 从这里分支",
-		"ech find <关键词> --session <会话>",
+		"ech search <关键词> --session <会话>",
 		"压缩摘要给出 .jsonl 路径时同样用它读",
 	} {
 		if !strings.Contains(txt, want) {

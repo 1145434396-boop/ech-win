@@ -38,7 +38,7 @@ func skillVersionInDir(dir string) string {
 // 1) ~/.claude/skills/ech（总是安装）
 // 2) CLAUDE_CONFIG_DIR 或配置中 claude source 对应的自定义配置目录（若与 ~/.claude 不同）
 // 3) ~/.codex/skills/ech（存在 ~/.codex 时）
-// 4) 已存在的 Antigravity / T3 Code skills 目录
+// 4) ~/.gemini/config/skills/ech（存在 ~/.gemini 时，与 Mac 版回响一致）
 func skillTargetDirs(extraDir string) []string {
 	if extraDir != "" {
 		p, err := filepath.Abs(extraDir)
@@ -85,25 +85,9 @@ func skillTargetDirs(extraDir string) []string {
 		add(filepath.Join(codex, "skills", "ech"))
 	}
 
-	// Antigravity / T3 Code 已有的 skills 目录
-	for _, s := range cfg.Sources {
-		if s.Kind == "antigravity" && s.Dir != "" {
-			for _, cand := range []string{
-				filepath.Join(s.Dir, "skills"),
-				filepath.Join(filepath.Dir(filepath.Clean(s.Dir)), "config", "skills"),
-			} {
-				if isDir(cand) {
-					add(filepath.Join(cand, "ech"))
-				}
-			}
-		}
-	}
-	if matches, _ := filepath.Glob(filepath.Join(home, ".t3", "userdata", "providers", "antigravity", "*", "config", "skills")); len(matches) > 0 {
-		for _, m := range matches {
-			if isDir(m) {
-				add(filepath.Join(m, "ech"))
-			}
-		}
+	// Antigravity（~/.gemini/config/skills，与 Mac 版一致）
+	if gemini := filepath.Join(home, ".gemini"); isDir(gemini) {
+		add(filepath.Join(gemini, "config", "skills", "ech"))
 	}
 	if agSkills := filepath.Join(home, ".gemini", "antigravity", "skills"); isDir(agSkills) {
 		add(filepath.Join(agSkills, "ech"))
@@ -130,7 +114,7 @@ func cmdInstallSkill(a Args) (string, error) {
 
 // skillNotice：本机装的 ech skill 比当前 ech.exe 旧时温和提醒一句
 func skillNotice(cmd string) string {
-	if !contains([]string{"find", "list", "segs", "read", "context"}, cmd) {
+	if !contains([]string{"search", "list", "segments", "read", "context"}, cmd) {
 		return ""
 	}
 	cur := skillVersionInDir(filepath.Join(home, ".claude", "skills", "ech"))

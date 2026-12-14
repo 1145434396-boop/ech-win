@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const version = "0.2.0"
+const version = "0.3.0"
 
 type opt struct {
 	Name    string `json:"name"`
@@ -36,25 +36,25 @@ type command struct {
 var commands = func() []command {
 	page, js := opt{Name: "--page", Arg: "页码"}, opt{Name: "--json", Flag: true}
 	day := "2026-11-16 | 2026/11/16 | 11-16 | 7d"
-	project := opt{Name: "--project", Arg: "词", Desc: "会话文件夹的路径或项目（如 work/my-project）里有这个词，find 和 list 同一个比法"}
+	project := opt{Name: "--project", Arg: "词", Desc: "会话文件夹的路径或项目（如 work/my-project）里有这个词，search 和 list 同一个比法"}
 	return []command{
-		{"find", "按关键词找会话和段（只读）。默认只找对话：我说的、回顾、阶段总结、AI 回的",
+		{"search", "按关键词找会话和段（只读）。默认只找对话：我说的、回顾、阶段总结、AI 回的",
 			[]argSpec{{"关键词", true, "空格分开的几个词都要有；3 个字以上走全文索引"}},
-			[]opt{{Name: "--app", Arg: "claude|codex"}, {Name: "--since", Arg: "日期", Values: day}, {Name: "--until", Arg: "日期", Values: day}, project,
+			[]opt{{Name: "--agent", Arg: "claude|codex|antigravity"}, {Name: "--since", Arg: "日期", Values: day}, {Name: "--until", Arg: "日期", Values: day}, project,
 				{Name: "--session", Arg: "会话", Desc: "只在这个会话里搜"},
 				{Name: "--limit", Arg: "20", Default: 20}, {Name: "--tools", Flag: true, Desc: "连工具调用和命令一起找"}, page, js}},
 		{"list", "按时间列会话、我的消息、Token、提交和版本（只读，默认最近 7 天）。提交合并了会话记录与各台电脑备份的仓库提交记录",
 			nil,
-			[]opt{{Name: "--since", Arg: "日期", Default: "7d", Values: day}, {Name: "--until", Arg: "日期", Default: "今天", Values: day}, project, {Name: "--app", Arg: "claude|codex"},
-				{Name: "--detail", Flag: true, Desc: "每个会话带上日期范围里的各段，写法和 ech segs 一样"}, page, js}},
-		{"segs", "列一个会话的全部分段：引用（如 ce57ce36#3）、起止行、时间、版本、这一段做了什么（只读）。要一段时间里多个会话的分段用 ech list --detail",
+			[]opt{{Name: "--since", Arg: "日期", Default: "7d", Values: day}, {Name: "--until", Arg: "日期", Default: "今天", Values: day}, project, {Name: "--agent", Arg: "claude|codex|antigravity"},
+				{Name: "--detail", Flag: true, Desc: "每个会话带上日期范围里的各段，写法和 ech segments 一样"}, page, js}},
+		{"segments", "列一个会话的全部分段：引用（如 ce57ce36#3）、起止行、时间、版本、这一段做了什么（只读）。要一段时间里多个会话的分段用 ech list --detail",
 			[]argSpec{{"会话", true, "会话 ID 前 8 位或备份文件路径"}}, []opt{page, js}},
 		{"read", "把一段读成对话文字（只读）：ce57ce36#3 第 3 段，ce57ce36#L1200-1500 这几行；只写会话读最后一段，要接着这个会话做用 ech context",
 			[]argSpec{{"引用", true, "会话#段号、会话#L起-止，或只写会话"}},
 			[]opt{{Name: "--tools", Flag: true, Desc: "带上工具输出，每条前 2000 字"}, page, js}},
 		{"context", "续上一个会话：最近一次压缩的阶段总结和之后的全部对话（只读）。带轮次时从那一轮分支：只读到那一轮为止，写成压缩后摘要的样子，调它的会话之后再查原会话不会出现那一轮之后的内容",
 			[]argSpec{{"会话", true, ""}, {"轮次", false, "第几轮（我的第几条消息，和对话页「N 次提问」同一个数法）"}}, []opt{{Name: "--tools", Flag: true}, page, js}},
-		{"resume", "会话的恢复命令（cd <文件夹> && claude --resume <ID>），贴到终端里接着聊原会话；本机的会话用本机的文件夹和纯净版 Claude Code（只读）",
+		{"resume", "会话的恢复命令（Claude 用 claude --resume，Codex 用 codex resume，Antigravity 用 agy -r），贴到终端里接着聊原会话（只读）",
 			[]argSpec{{"会话", true, ""}}, []opt{js}},
 		{"mv", "改名或移动文件夹，本机的会话和 Claude 记忆随之移动（会写：资源管理器里的文件夹、Claude Code 的会话和记忆位置、~/.codex/state_5.sqlite 的会话文件夹、备份）；旧路径已不存在时，或是指向新路径的软链时，只移动会话",
 			[]argSpec{{"旧路径", true, ""}, {"新路径", true, "是已有的文件夹时移入其中，和 move 一样"}},
@@ -113,7 +113,7 @@ func helpText() string {
 		out = append(out, u, "      "+c.Summary)
 	}
 	out = append(out, "日期写 2026-11-16、2026/11/16、11-16（今年），或 7d（最近 7 天，含今天），按北京时间、含两头。",
-		fmt.Sprintf("<会话> 写会话 ID（前 8 位就够）或备份文件路径；find、segs、list 的每一条都带引用，复制给 read 就行。输出超过 %d 字时分页，加 --page 2 看下一页；加 --json 输出 JSON，里面的时间都是北京时间（+08:00）。", pageChars),
+		fmt.Sprintf("<会话> 写会话 ID（前 8 位就够）或备份文件路径；search、segments、list 的每一条都带引用，复制给 read 就行。输出超过 %d 字时分页，加 --page 2 看下一页；加 --json 输出 JSON，里面的时间都是北京时间（+08:00）。", pageChars),
 		"开过会话的文件夹要改名或挪位置时用 ech mv，先加 --dry-run 看会移动什么。")
 	return strings.Join(out, "\n")
 }
@@ -138,12 +138,12 @@ func run(a Args) (string, error) {
 		out = helpText()
 	case "version", "-v":
 		out = "ech " + version + "（Windows 版）"
-	case "find":
-		out, err = cmdFind(a)
+	case "search":
+		out, err = cmdSearch(a)
 	case "list":
 		out, err = cmdList(a)
-	case "segs":
-		out, err = cmdSegs(a)
+	case "segments":
+		out, err = cmdSegments(a)
 	case "read":
 		out, err = cmdRead(a)
 	case "context":

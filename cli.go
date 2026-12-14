@@ -212,10 +212,10 @@ func appTitle(app string) string {
 	return app
 }
 
-func cmdFind(a Args) (string, error) {
+func cmdSearch(a Args) (string, error) {
 	q := trim(strings.Join(a.pos, " "))
 	if q == "" {
-		return "", failf("用法：ech find <关键词>")
+		return "", failf("用法：ech search <关键词>")
 	}
 	db, err := openIndex()
 	if err != nil {
@@ -274,7 +274,7 @@ func cmdFind(a Args) (string, error) {
 	if a.flags["tools"] {
 		roles = nil
 	}
-	hits, err := search(db, q, limit, a.opt["app"], files, from, until, roles)
+	hits, err := search(db, q, limit, a.opt["agent"], files, from, until, roles)
 	if err != nil {
 		return "", err
 	}
@@ -365,8 +365,8 @@ func cmdFind(a Args) (string, error) {
 	}
 	n0, _ := seg(hits[0])
 	out = append(out, fmt.Sprintf("\n读某一段：ech read <会话>#<段号>，比如 ech read %s#%d", shortID(hits[0].SID), n0))
-	again := append([]string{"ech", "find"}, a.pos...)
-	for _, k := range []string{"app", "since", "until", "project", "session", "limit"} {
+	again := append([]string{"ech", "search"}, a.pos...)
+	for _, k := range []string{"agent", "since", "until", "project", "session", "limit"} {
 		if v := a.opt[k]; v != "" {
 			again = append(again, "--"+k, v)
 		}
@@ -490,9 +490,9 @@ func segJSON(s Seg, sid string) map[string]any {
 		"kind": s.Kind, "head": s.Head, "versions": nonNil(s.Versions)}
 }
 
-func cmdSegs(a Args) (string, error) {
+func cmdSegments(a Args) (string, error) {
 	if len(a.pos) == 0 {
-		return "", failf("用法：ech segs <会话>")
+		return "", failf("用法：ech segments <会话>")
 	}
 	db, err := openIndex()
 	if err != nil {
@@ -532,7 +532,7 @@ func cmdSegs(a Args) (string, error) {
 		out = append(out, "  （分支之后的内容不显示）")
 	}
 	out = append(out, "\n读某一段：ech read "+shortID(f.sid)+"#<段号>")
-	return paged(strings.Join(out, "\n"), a, []string{"ech", "segs", a.pos[0]}), nil
+	return paged(strings.Join(out, "\n"), a, []string{"ech", "segments", a.pos[0]}), nil
 }
 
 // MARK: read、context
@@ -575,7 +575,7 @@ func cmdRead(a Args) (string, error) {
 			err = db.QueryRow("SELECT n, l0, l1 FROM segs WHERE fid=? AND n=?", f.fid, w).Scan(&n, &l0, &l1)
 		}
 		if err != nil {
-			return "", failf("没有第 " + which + " 段：ech segs " + shortID(f.sid) + " 看有几段")
+			return "", failf("没有第 " + which + " 段：ech segments " + shortID(f.sid) + " 看有几段")
 		}
 		lo, label = l0, fmt.Sprintf("第 %d 段", n)
 		var next int
@@ -791,12 +791,24 @@ func cmdResume(a Args) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	src, ok := localComputers()[f.computer]
+	_, isLocal := localComputers()[f.computer]
 	cmd, note := "", ""
 	switch {
-	case ok && src.Kind == "antigravity":
-		note = "这是 Antigravity 的对话，Claude Code 接不上：在 Antigravity 里打开它，或用 ech context " + shortID(f.sid) + " 把内容交给新会话"
-	case ok:
+	case isLocal && f.app == "antigravity":
+		cwd := unmapCwd(f.cwd)
+		if cwd != "" {
+			cmd = fmt.Sprintf(`cd "%s" && agy -r %s`, cwd, f.sid)
+		} else {
+			cmd = fmt.Sprintf("agy -r %s", f.sid)
+		}
+	case isLocal && f.app == "codex":
+		cwd := unmapCwd(f.cwd)
+		if cwd != "" {
+			cmd = fmt.Sprintf(`cd "%s" && codex resume %s`, cwd, f.sid)
+		} else {
+			cmd = fmt.Sprintf("codex resume %s", f.sid)
+		}
+	case isLocal:
 		file, cwd := localSession(f.sid)
 		if cwd == "" {
 			cwd = unmapCwd(f.cwd)
@@ -811,11 +823,14 @@ func cmdResume(a Args) (string, error) {
 		}
 	default:
 		resumeCmd := "claude --resume"
-		if f.app == "codex" {
+		switch f.app {
+		case "codex":
 			resumeCmd = "codex resume"
+		case "antigravity":
+			resumeCmd = "agy -r"
 		}
 		cmd = fmt.Sprintf("cd '%s' && %s %s", strings.ReplaceAll(f.cwd, "'", `'\''`), resumeCmd, f.sid)
-		note = "这个会话在 " + f.computer + " 上：在那台电脑上运行，或在那台电脑的回响里右键这个会话「同步到本机…」"
+		note = "这个会话在 " + f.computer + " 上：在那台电脑上运行，或在回响里右键这个会话「恢复会话…」"
 	}
 	if a.flags["json"] {
 		return toJSON(map[string]any{"session": f.sid, "title": f.title, "computer": f.computer, "cwd": f.cwd, "command": cmd, "ready": note == "", "note": note}), nil
@@ -901,7 +916,7 @@ func cmdList(a Args) (string, error) {
 	mergeGitLogsIntoList(byID, cfg.Root, from, to)
 	var list []*listRow
 	for fid, r := range byID {
-		if app := a.opt["app"]; app != "" && r.app != app {
+		if app := a.opt["agent"]; app != "" && r.app != app {
 			continue
 		}
 		if p := a.opt["project"]; p != "" && !projectMatches(r.cwd, p) {
@@ -1069,14 +1084,14 @@ func cmdIndex() (string, error) {
 
 // staleNotice：本机的会话在上次导出之后又有新内容时提醒一句
 func staleNotice(cmd string) string {
-	if !contains([]string{"find", "list", "segs", "read", "context"}, cmd) {
+	if !contains([]string{"search", "list", "segments", "read", "context"}, cmd) {
 		return ""
 	}
 	p := pending()
 	if len(p) == 0 {
 		return ""
 	}
-	if cmd == "find" || cmd == "list" {
+	if cmd == "search" || cmd == "list" {
 		latest := p[0].Changed
 		for _, x := range p {
 			if x.Changed.After(latest) {

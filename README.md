@@ -4,7 +4,7 @@ Windows 下的 AI 编程会话备份与检索命令行工具（Go 单文件，�
 
 自动把本机的 **Claude Code**、**Codex**、**Antigravity** 对话记录与本机 Git 仓库近半年提交记录增量导出到你指定的本地文件夹或任意同步盘（iCloud / OneDrive / 群晖 Drive 等），并提供本地 SQLite FTS5 全文索引，支持秒级检索、分段阅读、任意轮次分支续聊、按时间段出周报，以及文件夹改名不丢会话。
 
-备份目录结构、消息解析规则、`git/*.json` 提交记录格式和命令行参数与 Mac 版 **[回响（Echo）](https://github.com/cyanext/Echo)**（已完整对齐至 `v0.19.0` + 最新 `ech` Skill）完全兼容：
+备份目录结构、消息解析规则、`git/*.json` 提交记录格式和命令行参数与 Mac 版 **[回响（Echo）](https://github.com/cyanext/Echo)**（已完整对齐至 `v0.21.1` + 最新 `ech` Skill）完全兼容：
 - 备份路径指到本地文件夹（如 `D:\EchoBackup`），即可纯 Windows 独立使用；
 - 备份路径指到同步盘，即可与多台 Windows 或 Mac 端的「回响」双向互通。
 
@@ -77,13 +77,13 @@ ech list --since 7d
 
 | 要做的事 | 命令示例 |
 |---|---|
-| 按关键词搜历史对话 | `ech find "部署 流程"`，再用 `ech read <引用>` 读原文 |
-| 只在一个会话里按关键词搜 | `ech find 分段 --session 7c41e2a9` |
-| 按日期/项目/工具筛选搜索 | `ech find 方案 --since 7d --project 官网 --app claude` |
-| 查看会话全部分段 | `ech segs ce57ce36` |
+| 按关键词搜历史对话 | `ech search "部署 流程"`，再用 `ech read <引用>` 读原文 |
+| 只在一个会话里按关键词搜 | `ech search 分段 --session 7c41e2a9` |
+| 按日期/项目/工具筛选搜索 | `ech search 方案 --since 7d --project 官网 --agent antigravity` |
+| 查看会话全部分段 | `ech segments ce57ce36` |
 | 提取上下文给新会话续聊 | `ech context ce57ce36` |
 | 从第 N 轮分支到新聊天 | `ech context 7c41e2a9 12`（自动屏蔽第 12 轮之后的内容） |
-| 获取原会话恢复命令 | `ech resume ce57ce36` |
+| 获取原会话恢复命令 | `ech resume ce57ce36`（支持 `claude --resume`、`codex resume`、`agy -r`） |
 | 列出最近 7 天会话与提交总览 | `ech list --since 7d` |
 | 按日期出周报（含分段详情） | `ech list --since 2026-11-16 --until 2026-11-22 --detail` |
 | 给开过会话的文件夹改名或挪位置 | `ech mv <旧路径> <新路径> --dry-run` 先预览，去掉 `--dry-run` 执行 |
@@ -106,7 +106,7 @@ ech list --since 7d
    /ech context 7c41e2a9 12 改用 SQLite 存目录
    ```
 2. AI 会调用 `ech context 7c41e2a9 12`，按压缩摘要格式只读到第 12 轮为止（包含改过/读过的文件、待办、最近对话与当时的 Git 提交号）。
-3. 之后这个新会话再用 `ech find / segs / read / context` 查原会话时，系统会自动识别分支关系并屏蔽第 12 轮之后的内容。
+3. 之后这个新会话再用 `ech search / segments / read / context` 查原会话时，系统会自动识别分支关系并屏蔽第 12 轮之后的内容。
 
 ---
 
@@ -133,7 +133,7 @@ ech mv "D:\work\客户A" "D:\work\02 客户A"             # 执行
 |---|---|---|
 | **Claude Code** | `%USERPROFILE%\.claude\projects`（设置 `CLAUDE_CONFIG_DIR` 时优先用其下的 `projects`） | `<备份路径>\<电脑名>\claude\projects\` |
 | **Codex** | `%USERPROFILE%\.codex` 下的 `sessions`、`archived_sessions` | `<备份路径>\<电脑名>\codex\sessions\` |
-| **Antigravity** | `%USERPROFILE%\.gemini\antigravity`（亦可在 `设置.json` 追加多套路径） | `<备份路径>\<电脑名>-Antigravity\claude\projects\`（转成 Claude 格式存放，标题前加 `[AG]`） |
+| **Antigravity** | 自动合并 `%USERPROFILE%\.gemini\antigravity-cli`（CLI 优先）与 `%USERPROFILE%\.gemini\antigravity`（桌面/IDE） | `<备份路径>\<电脑名>\antigravity\sessions\` + `session_index.jsonl`（原生格式，与 Mac 回响 `v0.21.1` 完全一致） |
 | **Git 提交记录** | 本机会话涉及的 Git 仓库近半年非合并提交（只读，说明自动脱敏） | `<备份路径>\<电脑名>\git\<仓库根前12位>.json` |
 
 ---
@@ -148,7 +148,7 @@ ech mv "D:\work\客户A" "D:\work\02 客户A"             # 执行
   "sources": [
     {"kind": "claude", "dir": "C:\\Users\\me\\.claude\\projects", "computer": "办公室电脑", "source": "claude-win"},
     {"kind": "codex", "dir": "C:\\Users\\me\\.codex", "computer": "办公室电脑", "source": "codex-win"},
-    {"kind": "antigravity", "dir": "C:\\Users\\me\\.gemini\\antigravity", "computer": "办公室电脑-Antigravity", "source": "antigravity"}
+    {"kind": "antigravity", "dir": "", "computer": "办公室电脑", "source": "antigravity"}
   ],
   "pathMap": [
     {"win": "D:/iCloudDrive/Desktop", "mac": "/Users/me/Desktop"}
@@ -182,12 +182,13 @@ go build -ldflags "-s -w" -o ech.exe .
 | `main.go` | 命令注册表、帮助文本、程序入口 |
 | `config.go` | 配置读写、备份路径探测、跨平台路径映射 |
 | `parse.go` | Claude Code / Codex 会话解析（与原版回响显示规则一致） |
+| `antigravity.go` | Antigravity 原生格式备份、元数据聚合（`session_index.jsonl`）与会话解析（对齐 Echo v0.21.1） |
 | `logic.go` | 索引文本抽取、会话分段、Git 提交与版本号提取、项目名归类 |
 | `index.go` | 备份目录扫描、本地 SQLite FTS5 全文索引与查询 |
 | `branch.go` | 分支续聊（`ech context <会话> <轮次>`）与分支会话后续内容屏蔽 |
 | `gitlog.go` | 本机 Git 仓库近半年提交记录导出（`git/*.json`）与跨端提交合并 |
 | `skill.go` + `skill/SKILL.md` | 内置最新版 `ech` Skill 与 `ech install-skill` 一键安装/版本提醒 |
-| `cli.go` | `find`、`list`、`segs`、`read`、`context`、`resume`、`backup`、`config` 实现 |
+| `cli.go` | `search`、`list`、`segments`、`read`、`context`、`resume`、`backup`、`config` 实现 |
 | `export.go` | 增量导出 Claude Code、Codex、Antigravity 会话 |
 | `mv.go` | `ech mv`：改名或移动文件夹，会话、记忆、备份和移动记录跟着更新 |
 | `watch.go` | `ech watch` 后台监听与 `ech install` 安装/计划任务注册 |

@@ -209,7 +209,7 @@ func branchContextText(turns []Turn, n int, sid8, cwd string, commit *branchComm
 	}
 	all := taken == len(earlier)
 	if !all {
-		recent = append(recent, fmt.Sprintf("   （更早的对话：ech segs %s 列出各段，ech read %s#<段号> 读一段，ech find <关键词> --session %s 按关键词搜）", sid8, sid8, sid8))
+		recent = append(recent, fmt.Sprintf("   （更早的对话：ech segments %s 列出各段，ech read %s#<段号> 读一段，ech search <关键词> --session %s 按关键词搜）", sid8, sid8, sid8))
 	}
 	// 用户的消息：对话没给全时才列（给全了对话里都有）
 	if !all {

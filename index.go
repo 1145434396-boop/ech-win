@@ -19,7 +19,7 @@ import (
 
 // 本机索引：%LOCALAPPDATA%\回响\索引.sqlite。每个会话的行（全文索引）、分段、提交、按天的消息和 Token
 
-const schemaVersion = "win-2"
+const schemaVersion = "win-3"
 
 func indexPath() string { return filepath.Join(supportDir(), "索引.sqlite") }
 
@@ -35,26 +35,38 @@ func openDB() (*sql.DB, error) {
 	var ver string
 	db.QueryRow("SELECT v FROM meta WHERE k='schema'").Scan(&ver)
 	if ver != schemaVersion {
-		_, err := db.Exec(`
-		DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS segs; DROP TABLE IF EXISTS lines; DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS commits; DROP TABLE IF EXISTS days;
-		DROP TRIGGER IF EXISTS lines_ai; DROP TRIGGER IF EXISTS lines_ad;
-		CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INTEGER, mtime REAL, sid TEXT, app TEXT, computer TEXT,
-		                   title TEXT, cwd TEXT, start TEXT, end TEXT, hidden INTEGER, rawcwd TEXT);
-		CREATE INDEX files_sid ON files(sid);
-		CREATE TABLE segs(fid INTEGER, n INTEGER, l0 INTEGER, l1 INTEGER, t0 TEXT, t1 TEXT, head TEXT, kind TEXT);
-		CREATE INDEX segs_fid ON segs(fid, n);
-		CREATE TABLE commits(fid INTEGER, line INTEGER, ts TEXT, hash TEXT, subject TEXT, dir TEXT);
-		CREATE INDEX commits_fid ON commits(fid, line);
-		CREATE TABLE days(fid INTEGER, day TEXT, m INTEGER, tok REAL);
-		CREATE INDEX days_day ON days(day);
-		CREATE TABLE lines(id INTEGER PRIMARY KEY, fid INTEGER, line INTEGER, role TEXT, ts TEXT, text TEXT);
-		CREATE INDEX lines_fid ON lines(fid, line);
-		CREATE INDEX lines_role ON lines(role, ts);
-		CREATE VIRTUAL TABLE fts USING fts5(text, content='lines', content_rowid='id', tokenize='trigram');
-		CREATE TRIGGER lines_ai AFTER INSERT ON lines WHEN new.role <> '工具' BEGIN INSERT INTO fts(rowid, text) VALUES (new.id, new.text); END;
-		CREATE TRIGGER lines_ad AFTER DELETE ON lines WHEN old.role <> '工具' BEGIN INSERT INTO fts(fts, rowid, text) VALUES('delete', old.id, old.text); END;
-		INSERT OR REPLACE INTO meta VALUES('schema', '` + schemaVersion + `');`)
-		if err != nil {
+		if _, err := db.Exec("BEGIN IMMEDIATE"); err != nil {
+			return nil, err
+		}
+		ver = ""
+		db.QueryRow("SELECT v FROM meta WHERE k='schema'").Scan(&ver)
+		if ver != schemaVersion {
+			_, err := db.Exec(`
+			DROP TABLE IF EXISTS files; DROP TABLE IF EXISTS segs; DROP TABLE IF EXISTS lines; DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS commits; DROP TABLE IF EXISTS days;
+			DROP TRIGGER IF EXISTS lines_ai; DROP TRIGGER IF EXISTS lines_ad;
+			CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size INTEGER, mtime REAL, sid TEXT, app TEXT, computer TEXT,
+			                   title TEXT, cwd TEXT, start TEXT, end TEXT, hidden INTEGER, rawcwd TEXT);
+			CREATE INDEX files_sid ON files(sid);
+			CREATE TABLE segs(fid INTEGER, n INTEGER, l0 INTEGER, l1 INTEGER, t0 TEXT, t1 TEXT, head TEXT, kind TEXT);
+			CREATE INDEX segs_fid ON segs(fid, n);
+			CREATE TABLE commits(fid INTEGER, line INTEGER, ts TEXT, hash TEXT, subject TEXT, dir TEXT);
+			CREATE INDEX commits_fid ON commits(fid, line);
+			CREATE TABLE days(fid INTEGER, day TEXT, m INTEGER, tok REAL);
+			CREATE INDEX days_day ON days(day);
+			CREATE TABLE lines(id INTEGER PRIMARY KEY, fid INTEGER, line INTEGER, role TEXT, ts TEXT, text TEXT);
+			CREATE INDEX lines_fid ON lines(fid, line);
+			CREATE INDEX lines_role ON lines(role, ts);
+			CREATE VIRTUAL TABLE fts USING fts5(text, content='lines', content_rowid='id', tokenize='trigram');
+			CREATE TRIGGER lines_ai AFTER INSERT ON lines WHEN new.role <> '工具' BEGIN INSERT INTO fts(rowid, text) VALUES (new.id, new.text); END;
+			CREATE TRIGGER lines_ad AFTER DELETE ON lines WHEN old.role <> '工具' BEGIN INSERT INTO fts(fts, rowid, text) VALUES('delete', old.id, old.text); END;
+			INSERT OR REPLACE INTO meta VALUES('schema', '` + schemaVersion + `');`)
+			if err != nil {
+				db.Exec("ROLLBACK")
+				return nil, err
+			}
+		}
+		if _, err := db.Exec("COMMIT"); err != nil {
+			db.Exec("ROLLBACK")
 			return nil, err
 		}
 	}
@@ -95,7 +107,8 @@ type SessionFile struct {
 	Size                int64
 	Mtime               float64
 	Moved               string // 移动记录里的新文件夹
-	CodexTitle          string
+	CodexTitle          string // 外部索引里的标题（Codex / Antigravity）
+	ExtCwd              string // 外部索引里的工作目录（Antigravity）
 }
 
 func listDir(p string) []os.DirEntry {
@@ -190,6 +203,36 @@ func scanBackup(root string) []SessionFile {
 				return nil
 			})
 		}
+		agDir := filepath.Join(cdir, "antigravity")
+		if exists(filepath.Join(agDir, "sessions")) {
+			agMeta := loadAGSessionIndex(agDir)
+			amoved := loadMoved(filepath.Join(agDir, "移动记录.json"))
+			for _, f := range listDir(filepath.Join(agDir, "sessions")) {
+				name := f.Name()
+				if f.IsDir() || !strings.HasSuffix(name, ".jsonl") || conflictCopy.MatchString(name) {
+					continue
+				}
+				info, err := f.Info()
+				if err != nil {
+					continue
+				}
+				sid := strings.TrimSuffix(name, ".jsonl")
+				meta := agMeta[sid]
+				if meta.Sub {
+					continue
+				}
+				out = append(out, SessionFile{
+					Path:       filepath.Join(agDir, "sessions", name),
+					Computer:   c.Name(),
+					App:        "antigravity",
+					Size:       info.Size(),
+					Mtime:      float64(info.ModTime().UnixNano()) / 1e9,
+					Moved:      amoved[sid],
+					CodexTitle: meta.Title,
+					ExtCwd:     meta.CWD,
+				})
+			}
+		}
 	}
 	return out
 }
@@ -281,12 +324,18 @@ func updateIndex(root string) (updateResult, error) {
 	for _, f := range files {
 		keep[f.Path] = true
 		if o, ok := olds[f.Path]; ok && o.size == f.Size && o.mtime == f.Mtime {
-			// 文件没变：只看移动记录、Codex 的会话名有没有变
-			if f.Moved != "" && o.cwd != f.Moved {
-				renamed = append(renamed, retitle{f.Path, o.title, f.Moved})
+			// 文件没变：只看移动记录、外部索引标题/工作目录有没有变
+			nt, nc := o.title, o.cwd
+			if f.Moved != "" {
+				nc = f.Moved
+			} else if f.ExtCwd != "" && o.cwd != f.ExtCwd {
+				nc = f.ExtCwd
 			}
 			if f.CodexTitle != "" && o.title != f.CodexTitle {
-				renamed = append(renamed, retitle{f.Path, f.CodexTitle, o.cwd})
+				nt = f.CodexTitle
+			}
+			if nt != o.title || nc != o.cwd {
+				renamed = append(renamed, retitle{f.Path, nt, nc})
 			}
 			continue
 		}
@@ -395,7 +444,10 @@ func build(f SessionFile) *built {
 	}
 	b.title = displayTitle(b.title, b.sid)
 	b.cwd = t.Meta.CWD
-	if b.cwd == "" {
+	if b.cwd == "" && f.ExtCwd != "" {
+		b.cwd = f.ExtCwd
+	}
+	if b.cwd == "" && f.App != "antigravity" {
 		b.cwd = filepath.Base(filepath.Dir(f.Path))
 	}
 	if f.Moved != "" {
