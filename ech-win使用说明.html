@@ -626,7 +626,7 @@ ech config</code></pre></div>
         </tr>
         <tr>
           <td>阅读某一段对话原文</td>
-          <td><code>ech read ce57ce36#3</code>（引用照抄 <code>find</code> 输出；加 <code>--tools</code> 带上工具输出）</td>
+          <td><code>ech read ce57ce36#3</code>（引用照抄 <code>search</code> 输出；加 <code>--tools</code> 带上工具输出）</td>
         </tr>
         <tr>
           <td>查看一个会话的全部分段</td>
@@ -680,7 +680,7 @@ ech config</code></pre></div>
     <p>聊到一半想换个方向试，又不想污染原会话，可以从任意一轮回复分支出新聊天（与 Mac 版回响 <code>v0.21.1</code> 完全一致）：</p>
     <ol>
       <li>在 Mac 回响对话页某条回复下面点「分支到新聊天」（自动复制 <code>/ech context &lt;会话ID&gt; &lt;轮次&gt;</code>），或者自己按第几轮提问拼出这条指令。</li>
-      <li>在 Windows 的 Claude Code / Codex 里新开一个会话，粘贴并接着写你的新想法：
+      <li>在 Windows 的 Claude Code / Codex / Antigravity 里新开一个会话，粘贴并接着写你的新想法：
         <div class="code-box"><button class="copy-btn" onclick="copyCode(this)">复制</button><pre><code>/ech context 7c41e2a9 12 这次换方案 B，改用 SQLite 存目录</code></pre></div>
       </li>
       <li>AI 会运行 <code>ech context 7c41e2a9 12</code>，拿到截止第 12 轮的完整上下文摘要（含改过/读过的文件清单、待办、最近对话与当时的 Git 提交号）。</li>
